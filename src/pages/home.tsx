@@ -1,3 +1,4 @@
+import { TechStoreFishing } from "../components/TechStoreFishing";
 import { useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -52,11 +53,10 @@ function Hero() {
             </div>
 
             <h1
-              className={`mt-3.5 ${
-                lang === 'si'
+              className={`mt-3.5 ${lang === 'si'
                   ? 'text-[26px] leading-[1.5] sm:text-[36px] lg:text-[40px]'
                   : 'text-[30px] leading-[1.07] sm:text-[42px] sm:leading-[1.05] lg:text-[46px] lg:leading-[1.04]'
-              }`}
+                }`}
             >
               <span className="block animate-[fade-up_.7s_cubic-bezier(.22,1,.36,1)_both]">{t('hero.title1')}</span>
               <span
@@ -68,9 +68,8 @@ function Hero() {
             </h1>
 
             <p
-              className={`mt-3.5 max-w-[480px] animate-[fade-up_.7s_cubic-bezier(.22,1,.36,1)_both] text-slate-body ${
-                lang === 'si' ? 'text-[14px] leading-[1.8] sm:text-[15.5px]' : 'text-[13.5px] leading-[1.6] sm:text-[15px]'
-              }`}
+              className={`mt-3.5 max-w-[480px] animate-[fade-up_.7s_cubic-bezier(.22,1,.36,1)_both] text-slate-body ${lang === 'si' ? 'text-[14px] leading-[1.8] sm:text-[15.5px]' : 'text-[13.5px] leading-[1.6] sm:text-[15px]'
+                }`}
               style={{ animationDelay: '180ms' }}
             >
               {t('hero.lead')}
@@ -341,15 +340,7 @@ function StoreBanner() {
           />
 
           <span className="relative flex flex-col items-center px-4 pb-4 pt-3 sm:flex-row sm:gap-7 sm:px-9 sm:py-8 lg:gap-10">
-            <img
-              src="/hero/store.webp"
-              alt=""
-              width={700}
-              height={700}
-              loading="lazy"
-              decoding="async"
-              className="-mb-1 h-auto w-[112px] shrink-0 drop-shadow-[0_16px_26px_rgba(19,34,31,.16)] transition-transform duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] sm:mb-0 sm:w-[200px] lg:w-[240px]"
-            />
+            <TechStoreFishing className="-mb-1 h-auto w-[112px] shrink-0 drop-shadow-[0_16px_26px_rgba(19,34,31,.16)] transition-transform duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] sm:mb-0 sm:w-[200px] lg:w-[240px]" />
 
             <span className="min-w-0 flex-1 text-center sm:text-left">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cbe8db] bg-white px-2.5 py-1 text-[9.5px] uppercase tracking-[0.14em] text-emerald-deep" style={{ fontWeight: 700 }}>
