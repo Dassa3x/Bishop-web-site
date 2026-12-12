@@ -14,15 +14,15 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
         },
         {
           h: 'What we publish',
-          p: 'The public job tracker only ever shows a receipt number, the device type, the milestone list and technician notes. Customer names are shortened to a first name and an initial, and phone numbers are never published.',
+          p: 'The public service tracker shows anonymized ticket IDs, broad categories, workflow stages, priority, progress and service dates. Names, contact information, device specifics, confidential project details and internal notes are kept private.',
         },
         {
           h: 'No customer accounts',
-          p: 'You never create an account to track a job or order from the store. Your receipt number is the only key needed, and it is printed on your slip.',
+          p: 'Use your tracking ID to see a published service status. Private service details and customer updates require the access key issued separately for your ticket.',
         },
         {
           h: 'Storage and security',
-          p: 'Records are stored in an encrypted, access-controlled database. Public visitors have read-only access to a masked view. Staff access is limited to the two business partners and is password protected.',
+          p: 'Staff records require a signed-in staff session. Private tracking keys are stored as hashes and only provide access to the relevant customer-facing record.',
         },
         {
           h: 'Removal',
@@ -48,16 +48,16 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
         },
         {
           h: 'Store orders',
-          p: 'Prices shown on the store are live from our shop POS and can change. An order is confirmed only when we reply on WhatsApp. Availability is not reserved until confirmed.',
+          p: 'Prices shown in the store can change. An order is confirmed only when we reply on WhatsApp. Availability is not reserved until confirmed.',
         },
       ]
 
   const si = isPrivacy
     ? [
         { h: 'අප රැස් කරන දේ', p: 'උපාංගයක් භාරදෙන විට අලුත්වැඩියාව සහ සම්බන්ධ කරගැනීම සඳහා ඔබේ නම, දුරකථන අංකය සහ උපාංග විස්තර සටහන් කරගනිමු. ඊට වැඩි කිසිවක් නොවේ.' },
-        { h: 'අප ප්‍රකාශ කරන දේ', p: 'පොදු ට්‍රැකර් එකේ පෙන්වන්නේ රිසිට් අංකය, උපාංග වර්ගය, පියවර ලැයිස්තුව සහ තාක්ෂණික සටහන් පමණි. පාරිභෝගික නම් කෙටි කර පෙන්වන අතර දුරකථන අංක කිසිවිටෙක ප්‍රකාශ නොකෙරේ.' },
-        { h: 'පාරිභෝගික ගිණුම් නැත', p: 'වැඩක් බැලීමට හෝ වෙළඳසැලෙන් ඇණවුම් කිරීමට ගිණුමක් සෑදිය යුතු නැත. ඔබේ රිසිට් අංකය පමණක් අවශ්‍ය වේ.' },
-        { h: 'ගබඩා කිරීම සහ ආරක්ෂාව', p: 'වාර්තා සුරක්ෂිත, ප්‍රවේශය පාලනය කරන ලද දත්ත ගබඩාවක තබා ඇත. පොදු පිවිසුම්කරුවන්ට ඇත්තේ කියවීමට පමණක් වන සැඟවූ දර්ශනයකි. කාර්ය මණ්ඩල ප්‍රවේශය හවුල්කරුවන් දෙදෙනාට පමණක් සීමා වේ.' },
+        { h: 'අප ප්‍රකාශ කරන දේ', p: 'පොදු සේවා ට්‍රැකර් එකේ පෙන්වන්නේ නිර්නාමික ටිකට් අංකය, වර්ගය, අදියර, ප්‍රමුඛතාව, ප්‍රගතිය සහ සේවා දින පමණි. නම්, දුරකථන අංක, උපාංග විස්තර සහ අභ්‍යන්තර සටහන් පුද්ගලිකයි.' },
+        { h: 'පාරිභෝගික ගිණුම් නැත', p: 'පොදු තත්ත්වය බැලීමට ට්‍රැකින් අංකය භාවිත කරන්න. පුද්ගලික විස්තර බැලීමට ඔබේ ටිකට්පතට නිකුත් කළ ප්‍රවේශ යතුර අවශ්‍යයි.' },
+        { h: 'ගබඩා කිරීම සහ ආරක්ෂාව', p: 'කාර්ය මණ්ඩල වාර්තාවලට ප්‍රවේශ වීමට පුරනය විය යුතුය. පුද්ගලික ප්‍රවේශ යතුරෙන් බැලිය හැක්කේ අදාළ පාරිභෝගික වාර්තාව පමණි.' },
         { h: 'ඉවත් කිරීම', p: 'WhatsApp හරහා ඉල්ලා සිටින්න, අපි ඔබේ වැඩ පොදු පෝලිමෙන් වහාම සඟවමු.' },
       ]
     : [
@@ -65,7 +65,7 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
         { h: 'වගකීම', p: 'මාරු කළ කොටස් සඳහා ඉන්වොයිසයේ හෝ සහතිකයේ සඳහන් වගකීම බලපායි. දියර හානි, භෞතික බලපෑම් සහ තෙවන පාර්ශවීය වෙනස්කම් ඊට ඇතුළත් නොවේ.' },
         { h: 'නොගෙන යන උපාංග', p: 'ලබාගැනීමට සූදානම් බව දැනුම් දීමෙන් දින 60කට පසුවත් උපාංග නොගන්නේ නම්, දෙපාර්ශවයක් සම්බන්ධ කිරීමෙන් පසු ඒවා විකිණීමට සිදු විය හැක.' },
         { h: 'ඔබේ උපාංගයේ දත්ත', p: 'භාරදීමට පෙර වැදගත් දේ උපස්ථ කරගන්න. අප සැලකිලිමත් වුවත් දත්ත ගොඩනැගීම සහතික නොකෙරේ.' },
-        { h: 'වෙළඳසැල් ඇණවුම්', p: 'වෙළඳසැලේ මිල ගණන් සජීවී වන අතර වෙනස් විය හැක. WhatsApp පිළිතුරක් ලැබුණු විට පමණක් ඇණවුම තහවුරු වේ.' },
+        { h: 'වෙළඳසැල් ඇණවුම්', p: 'වෙළඳසැලේ මිල ගණන් වෙනස් විය හැක. WhatsApp පිළිතුරක් ලැබුණු විට පමණක් ඇණවුම තහවුරු වේ.' },
       ]
 
   const sections = lang === 'si' ? si : en
@@ -80,7 +80,12 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             {t('legal.backHome')}
           </button>
           <h1 className="mt-3 text-[28px] sm:text-[36px]">{isPrivacy ? t('legal.privacyTitle') : t('legal.termsTitle')}</h1>
-          <p className="mt-2 text-[12px] text-muted">{site.brand} · {lang === 'si' ? site.addressSi : site.addressEn}</p>
+          <p className="mt-2 text-[12px] text-muted">
+            {site.brand} ·{' '}
+            <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">
+              {lang === 'si' ? site.addressSi : site.addressEn}
+            </a>
+          </p>
         </div>
       </div>
       <div className="wrap py-8 sm:py-12">
@@ -92,7 +97,7 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             </section>
           ))}
           <p className="pt-2 text-[11.5px] text-muted">
-            {site.email} · {site.phoneDisplay}
+            {site.email} · <a href={`tel:${site.hotline.number}`} className="hover:text-ink hover:underline">{site.hotline.display}</a>
           </p>
         </div>
       </div>

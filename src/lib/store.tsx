@@ -10,15 +10,9 @@ import {
 } from 'react'
 import { dict } from './i18n'
 import type { DictKey } from './i18n'
-import {
-  fetchJobs,
-  fetchProducts,
-  fetchProjects,
-  isDemo,
-  pulseFromJobs,
-  subscribeDemoChange,
-} from './api'
-import type { Job, Lang, Product, Project, Pulse } from './types'
+import { fetchSite, pulseFromJobs } from './api'
+import type { TrackingTicket } from './tracking-model'
+import type { Lang, Product, Project, Pulse } from './types'
 
 type Route =
   | { name: 'home' }
@@ -74,7 +68,7 @@ interface AppContextValue {
   navigate: (route: Route | string, opts?: { replace?: boolean; ref?: string; hash?: string }) => void
   menuOpen: boolean
   setMenuOpen: (v: boolean) => void
-  jobs: Job[]
+  jobs: TrackingTicket[]
   products: Product[]
   projects: Project[]
   pulse: Pulse
@@ -82,6 +76,7 @@ interface AppContextValue {
   error: string
   refresh: () => Promise<void>
   demo: boolean
+  live: boolean
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -104,12 +99,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const currentPath = () => `${window.location.pathname}${window.location.search}`
   const [route, setRoute] = useState<Route>(() => parsePath(currentPath()))
   const [menuOpen, setMenuOpen] = useState(false)
-  const [jobs, setJobs] = useState<Job[]>([])
+  const [jobs, setJobs] = useState<TrackingTicket[]>([])
+  const [demo, setDemo] = useState(false)
+  const [live, setLive] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const loadedOnce = useRef(false)
+  const refreshRequest = useRef(0)
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l)
@@ -180,18 +178,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
+    const request = ++refreshRequest.current
     if (!loadedOnce.current) setLoading(true)
     try {
-      const [j, p, w] = await Promise.all([fetchJobs(), fetchProducts(), fetchProjects()])
-      setJobs(j)
-      setProducts(p)
-      setProjects(w)
+      const snapshot = await fetchSite()
+      if (request !== refreshRequest.current) return
+      setJobs(snapshot.tickets)
+      setProducts(snapshot.products)
+      setProjects(snapshot.projects)
+      setDemo(snapshot.demo)
+      setLive(!snapshot.demo)
       setError('')
     } catch (e) {
+      if (request !== refreshRequest.current) return
+      setLive(false)
       setError(e instanceof Error ? e.message : 'Could not load data')
     } finally {
-      loadedOnce.current = true
-      setLoading(false)
+      if (request === refreshRequest.current) {
+        loadedOnce.current = true
+        setLoading(false)
+      }
     }
   }, [])
 
@@ -199,14 +205,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  // Cross-tab sync for demo mode, and a light poll (for POS sync / other partners).
   useEffect(() => {
-    if (!isDemo) return
-    return subscribeDemoChange(() => void refresh())
-  }, [refresh])
-
-  useEffect(() => {
-    const id = window.setInterval(() => void refresh(), 45_000)
+    const id = window.setInterval(() => { if (document.visibilityState === 'visible') void refresh() }, 30_000)
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh()
     }
@@ -240,9 +240,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lang, setLang, toggleLang, t,
       route, navigate, menuOpen, setMenuOpen,
       jobs, products, projects, pulse,
-      loading, error, refresh, demo: isDemo,
+      loading, error, refresh, demo, live,
     }),
-    [lang, setLang, toggleLang, t, route, navigate, menuOpen, jobs, products, projects, pulse, loading, error, refresh],
+    [lang, setLang, toggleLang, t, route, navigate, menuOpen, jobs, products, projects, pulse, loading, error, refresh, demo, live],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

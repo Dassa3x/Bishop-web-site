@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { mkdtemp, rmdir, unlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+import { createWebsiteApi } from '../server/api.mjs'
+import { stages } from '../src/lib/tracking-model.ts'
+
+const email = 'staff@example.test'
+const password = 'testing-only-aQX46pZ'
+const record = {
+  kind: 'repair', category: 'laptop', stage: 'received', progress: 0, priority: 'high', ref: 'BT-9150',
+  startedOn: '2026-12-10', dueOn: '2026-12-15', title: '', model: 'Private model',
+  issue: 'Private issue', assignee: 'Staff A', customerName: 'Private customer', customerPhone: 'Private contact',
+  internalNotes: 'Staff-only diagnostic details', customerUpdate: 'We have received your device.',
+  archived: false, published: true,
+}
+
+async function start(env) {
+  const api = createWebsiteApi(env)
+  const server = createServer((req, res) => api.middleware(req, res, () => res.writeHead(404).end()))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = 'http://127.0.0.1:' + server.address().port + '/api'
+  return {
+    async request(path, method = 'GET', body, cookie) {
+      const response = await fetch(base + path, {
+        method, headers: {
+          ...(body && { 'Content-Type': 'application/json' }),
+          ...(cookie && { Cookie: cookie }),
+        },
+        body: body && JSON.stringify(body),
+      })
+      return { status: response.status, headers: response.headers, data: await response.json() }
+    },
+    async close() {
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+      api.close()
+    },
+  }
+}
+
+test('staff changes persist and public and private views expose only their own fields', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'bishop-tracking-test-'))
+  const database = join(directory, 'tickets.sqlite')
+  const env = { BISHOP_DB_PATH: database, BISHOP_ADMIN_EMAIL: email, BISHOP_ADMIN_PASSWORD: password }
+  let app = await start(env)
+  try {
+    assert.equal((await app.request('/admin/tickets')).status, 401)
+    assert.equal((await app.request('/admin/tickets', 'POST', record)).status, 401)
+    assert.equal((await app.request('/site')).data.tickets.length, 0)
+    const login = await app.request('/session', 'POST', { email, password })
+    assert.equal(login.status, 200)
+    assert.match(login.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/)
+    const cookie = login.headers.get('set-cookie').split(';')[0]
+    const created = await app.request('/admin/tickets', 'POST', record, cookie)
+    assert.equal(created.status, 201)
+    const { ticket, accessKey } = created.data
+    assert.match(accessKey, /^[\w-]{32}$/)
+
+    const second = await app.request('/admin/tickets', 'POST', {
+      ...record, kind: 'project', ref: 'SW-5210', title: 'Confidential project', category: 'pos', stage: 'development', progress: 47,
+    }, cookie)
+    assert.equal(second.status, 201)
+    assert.equal((await app.request('/site')).data.tickets.length, 2)
+    const publicLookup = await app.request('/tracking?ref=bt%209150')
+    assert.equal(publicLookup.status, 200)
+    assert.equal(publicLookup.data.progress, 0)
+    assert.deepEqual(publicLookup.data.latestUpdate, { text: record.customerUpdate, at: ticket.updatedAt })
+    for (const field of ['customerName', 'customerPhone', 'issue', 'model', 'notes', 'updates', 'title', 'assignee', 'internalNotes', 'accessKey']) {
+      assert(!Object.hasOwn(publicLookup.data, field))
+      assert((await app.request('/site')).data.tickets.every(value => !Object.hasOwn(value, field)))
+    }
+
+    const privateView = await app.request('/tracking/access', 'POST', { ref: ticket.ref, key: accessKey })
+    assert.equal(privateView.status, 200)
+    assert.equal(privateView.data.model, record.model)
+    assert.equal(privateView.data.updates[0].text, record.customerUpdate)
+    assert(!Object.hasOwn(privateView.data, 'customerName'))
+    assert(!Object.hasOwn(privateView.data, 'internalNotes'))
+    assert.equal((await app.request('/tracking/access', 'POST', { ref: second.data.ticket.ref, key: accessKey })).status, 404)
+
+    const route = '/admin/tickets/' + ticket.id
+    const updates = { ...ticket, stage: 'parts', progress: 54, customerUpdate: 'Replacement parts have been ordered.' }
+    const moved = await app.request(route, 'PUT', updates, cookie)
+    assert.equal(moved.status, 200)
+    assert.equal(moved.data.ticket.progress, 54)
+    assert.equal((await app.request(route, 'PUT', updates, cookie)).status, 409)
+    await app.close()
+    app = await start(env)
+    const publicAfterMove = await app.request('/tracking?ref=BT-9150')
+    assert.equal(publicAfterMove.data.stage, 'parts')
+    assert.equal(publicAfterMove.data.latestUpdate.text, 'Replacement parts have been ordered.')
+    assert.equal((await app.request('/admin/tickets', 'GET', undefined, cookie)).status, 200)
+    const archived = await app.request(route, 'PUT', { ...moved.data.ticket, stage: 'completed', archived: true }, cookie)
+    assert.equal(archived.data.ticket.progress, 100)
+    assert.equal((await app.request('/tracking?ref=BT-9150')).status, 404)
+    assert.equal((await app.request('/tracking/access', 'POST', { ref: ticket.ref, key: accessKey })).data.stage, 'completed')
+    const rotated = await app.request(route, 'PUT', { ...archived.data.ticket, rotateKey: true }, cookie)
+    assert.notEqual(rotated.data.accessKey, accessKey)
+    assert.equal((await app.request('/tracking/access', 'POST', { ref: ticket.ref, key: accessKey })).status, 404)
+    assert.equal((await app.request('/tracking/access', 'POST', { ref: ticket.ref, key: rotated.data.accessKey })).status, 200)
+    await app.request('/session', 'DELETE', undefined, cookie)
+    assert.equal((await app.request('/admin/tickets', 'GET', undefined, cookie)).status, 401)
+  } finally {
+    await app.close()
+    for (const name of ['tickets.sqlite', 'tickets.sqlite-wal', 'tickets.sqlite-shm']) {
+      await unlink(join(directory, name)).catch(error => { if (error.code !== 'ENOENT') throw error })
+    }
+    await rmdir(directory)
+  }
+})
+
+test('service workflows match the public dashboard columns', () => {
+  assert.deepEqual(stages.repair.map(stage => stage.en), [
+    'Received', 'Diagnosing', 'Waiting for Parts', 'Repairing', 'Quality Testing', 'Ready to Collect', 'Completed',
+  ])
+  assert.deepEqual(stages.project.map(stage => stage.en), [
+    'New Projects', 'Planning', 'UI/UX Design', 'Development', 'Testing', 'Deployment', 'Completed',
+  ])
+})
+
+test('older stage values remain visible in the updated workflows', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'bishop-tracking-legacy-'))
+  const database = join(directory, 'legacy.sqlite')
+  const db = new DatabaseSync(database)
+  db.exec('CREATE TABLE tickets (id TEXT PRIMARY KEY, ref TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, secret_hash TEXT)')
+  const insert = db.prepare('INSERT INTO tickets (id, ref, payload, secret_hash) VALUES (?, ?, ?, NULL)')
+  for (const ticket of [
+    { id: 'legacy-project', ref: 'SW-5211', kind: 'project', category: 'website', stage: 'review' },
+    { id: 'legacy-repair', ref: 'BT-9151', kind: 'repair', category: 'laptop', stage: 'approval' },
+  ]) {
+    insert.run(ticket.id, ticket.ref, JSON.stringify({
+      ...ticket, progress: 50, priority: 'normal', startedOn: '2026-12-10', dueOn: null,
+      updatedAt: '2026-12-10T12:00:00.000Z', completedAt: null, published: true, archived: false,
+      updates: [],
+    }))
+  }
+  db.close()
+  const app = await start({ BISHOP_DB_PATH: database })
+  try {
+    const { data } = await app.request('/site')
+    assert.equal(data.tickets.find(ticket => ticket.ref === 'SW-5211').stage, 'testing')
+    assert.equal(data.tickets.find(ticket => ticket.ref === 'BT-9151').stage, 'parts')
+  } finally {
+    await app.close()
+    for (const name of ['legacy.sqlite', 'legacy.sqlite-wal', 'legacy.sqlite-shm']) {
+      await unlink(join(directory, name)).catch(error => { if (error.code !== 'ENOENT') throw error })
+    }
+    await rmdir(directory)
+  }
+})
+
+test('demonstration data is explicitly identified and staff login requires configuration', async () => {
+  const app = await start({ BISHOP_DB_PATH: ':memory:', BISHOP_DEMO: '1' })
+  try {
+    const { data } = await app.request('/site')
+    assert.equal(data.demo, true)
+    assert.deepEqual([...new Set(data.tickets.map(ticket => ticket.kind))].sort(), ['project', 'repair'])
+    assert(data.tickets.every(ticket => ticket.demo))
+    assert.equal((await app.request('/session', 'POST', { email, password })).status, 503)
+  } finally {
+    await app.close()
+  }
+})

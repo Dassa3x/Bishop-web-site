@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useApp } from '../lib/store'
 import { site } from '../lib/i18n'
 
-const digits = site.whatsapp.replace(/\D/g, '')
+const digits = site.hotline.number.slice(1)
 
 /** Build a wa.me link with a pre-filled, properly encoded message. */
 export const waLink = (message: string) => `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
@@ -50,11 +50,11 @@ export function Logo({
   )
 }
 
-export function LangToggle({ className = '' }: { className?: string }) {
+export function LangToggle({ className = 'inline-flex' }: { className?: string }) {
   const { lang, setLang, t } = useApp()
   return (
     <div
-      className={`relative inline-flex items-center rounded-full border border-line bg-mist p-0.5 ${className}`}
+      className={`relative items-center rounded-full border border-line bg-mist p-0.5 ${className}`}
       role="group"
       aria-label={t('lang.switch')}
       style={

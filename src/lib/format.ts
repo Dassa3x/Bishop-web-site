@@ -1,4 +1,4 @@
-import type { Job, JobStatus, Lang, Product } from './types'
+import type { Lang, Product } from './types'
 
 const nf = new Intl.NumberFormat('en-LK', { maximumFractionDigits: 0 })
 
@@ -26,6 +26,7 @@ export const fmtDate = (iso: string | null | undefined, lang: Lang = 'en') => {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString(lang === 'si' ? 'si-LK' : 'en-GB', {
+    timeZone: 'Asia/Colombo',
     day: 'numeric',
     month: 'short',
   })
@@ -36,6 +37,7 @@ export const fmtDateLong = (iso: string | null | undefined, lang: Lang = 'en') =
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString(lang === 'si' ? 'si-LK' : 'en-GB', {
+    timeZone: 'Asia/Colombo',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -57,22 +59,6 @@ export const fmtRelative = (iso: string | null | undefined, lang: Lang = 'en') =
   return fmtDate(iso, lang)
 }
 
-export const progressOf = (job: Job) => {
-  const total = job.milestones.length || 1
-  const done = job.milestones.filter((m) => m.done).length
-  return { done, total, pct: Math.round((done / total) * 100) }
-}
-
-export const currentStep = (job: Job) => {
-  const idx = job.milestones.findIndex((m) => !m.done)
-  return idx === -1 ? job.milestones.length : idx
-}
-
-export const statusOrder: JobStatus[] = ['queued', 'in_progress', 'waiting', 'done']
-
-export const statusLabelKey = (s: JobStatus) =>
-  s === 'done' ? 'track.done' : s === 'in_progress' ? 'track.inProgress' : s === 'waiting' ? 'track.waiting' : 'track.pending'
-
 export const stockState = (p: Product) => {
   if (p.stock <= 0) return 'out' as const
   if (p.stock <= 3) return 'low' as const
@@ -84,21 +70,4 @@ export const priceBandOf = (price: number) => {
   if (price < 15000) return 'mid' as const
   if (price < 40000) return 'high' as const
   return 'top' as const
-}
-
-/** Normalise a user-typed receipt number so "bt 1042" still finds "BT-1042". */
-export const normaliseRef = (raw: string) => {
-  const cleaned = raw
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-  const match = cleaned.match(/^([A-Z]{2,3})(\d{1,6})$/)
-  if (match) return `${match[1]}-${match[2]}`
-  return cleaned
-}
-
-export const ageDays = (iso: string) => {
-  const d = new Date(iso).getTime()
-  if (Number.isNaN(d)) return 0
-  return Math.max(0, Math.floor((Date.now() - d) / 86_400_000))
 }

@@ -49,7 +49,7 @@ function Router() {
   useEffect(() => {
     const titles: Record<string, string> = {
       home: 'Bishop Technologies · PC Repairs, Hardware & Custom Software',
-      track: 'Track a job · Bishop Technologies',
+      track: 'Live Service Tracker · Bishop Technologies',
       store: 'Hardware store · Bishop Technologies',
       repair: 'PC & laptop repair · Bishop Technologies',
       software: 'Software & web studio · Bishop Technologies',

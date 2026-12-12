@@ -326,9 +326,9 @@ export default function RepairPage() {
                 <WhatsAppIcon size={15} />
                 {lang === 'si' ? 'WhatsApp කරන්න' : 'Message on WhatsApp'}
               </a>
-              <a href={`tel:${site.whatsapp}`} className="btn btn-ghost btn-sm flex-1">
+              <a href={`tel:${site.hotline.number}`} className="btn btn-ghost btn-sm flex-1">
                 <Smartphone size={14} />
-                {site.phoneDisplay}
+                {site.hotline.display}
               </a>
             </div>
             <button
@@ -349,13 +349,11 @@ export default function RepairPage() {
           <div className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-white">
             {(lang === 'si'
               ? [
-                  ['කොපමණ කාලයක් ගනීද?', 'බොහෝ අලුත්වැඩියා පැය 24–72 තුළ සූදානම්. කොටස් ඇණවුම් කිරීමට සිදු වුවහොත් එය ඔබට කල්තියා දන්වමු.'],
                   ['මිල මොකක්ද?', 'රෝග විනිශ්චයෙන් පසු ස්ථිර මිලක් යවමු. ඔබ අනුමත කරන තෙක් කිසිවක් අය නොකෙරේ.'],
                   ['මගේ දත්ත ආරක්ෂිතද?', 'ඔබ ඉල්ලා නොසිටියොත් ගොනු වලට අත තබන්නේ නැත. ඕනෑම අලුත්වැඩියාවකට පෙර උපස්ථ කරගැනීම අප යෝජනා කරමු.'],
                   ['වගකීමක් තිබේද?', 'මාරු කළ සෑම කොටසකටම වගකීමක් ලැබේ — ඉන්වොයිසයේ සඳහන් වේ.'],
                 ]
               : [
-                  ['How long does it take?', 'Most repairs are ready in 24–72 hours. If a part has to be ordered we tell you before it happens.'],
                   ['What will it cost?', 'We diagnose first, then send a fixed quote. Nothing is charged until you approve it.'],
                   ['Is my data safe?', 'We do not touch your files unless you ask. We still recommend backing up anything important first.'],
                   ['Is there a warranty?', 'Every replaced part carries a warranty, printed on your invoice.'],

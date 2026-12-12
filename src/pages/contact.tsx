@@ -1,4 +1,4 @@
-import { Clock, Mail, MapPin, MessageSquare, Phone, Wrench } from 'lucide-react'
+import { Clock, Mail, MapPin, MessageSquare, Navigation, Phone, Wrench } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { site } from '../lib/i18n'
 import { Reveal, SectionHead } from '../components/layout'
@@ -9,19 +9,18 @@ export default function ContactPage() {
 
   const channels = [
     {
+      icon: Phone,
+      title: t('contact.hotline'),
+      value: site.hotline.display,
+      note: lang === 'si' ? site.hoursSi : site.hoursEn,
+      href: `tel:${site.hotline.number}`,
+    },
+    {
       icon: MessageSquare,
       title: 'WhatsApp',
-      value: site.phoneDisplay,
       note: lang === 'si' ? 'වේගවත්ම මාර්ගය — ඡායාරූප යැවිය හැක' : 'Fastest route — send photos of the fault',
       href: waLink(t('cta.button')),
       accent: true,
-    },
-    {
-      icon: Phone,
-      title: t('common.call'),
-      value: site.phoneDisplay,
-      note: lang === 'si' ? 'සඳුදා–සෙනසුරාදා, පෙ.ව. 9–ප.ව. 7' : 'Mon–Sat, 9:00 AM – 7:00 PM',
-      href: `tel:${site.whatsapp}`,
     },
     {
       icon: Mail,
@@ -45,7 +44,7 @@ export default function ContactPage() {
 
       <div className="bg-mist/40 pb-14 pt-8 sm:pb-20 sm:pt-10">
         <div className="wrap">
-          <div className="grid gap-3.5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
             {channels.map((channel, i) => {
               const inner = (
                 <>
@@ -58,7 +57,9 @@ export default function ContactPage() {
                   </span>
                   <div className="mt-3.5">
                     <p className="text-[10.5px] uppercase tracking-[0.13em] text-muted" style={{ fontWeight: 650 }}>{channel.title}</p>
-                    <p className="mt-1 break-all text-[14.5px] text-ink" style={{ fontWeight: 620 }}>{channel.value}</p>
+                    {channel.value && (
+                      <p className="mt-1 break-words text-[14.5px] text-ink" style={{ fontWeight: 620 }}>{channel.value}</p>
+                    )}
                     <p className="mt-1 text-[12px] leading-relaxed text-slate-body">{channel.note}</p>
                   </div>
                 </>
@@ -77,23 +78,41 @@ export default function ContactPage() {
             })}
           </div>
 
-          <div className="mt-3.5 grid gap-3.5 lg:grid-cols-[1.1fr_.9fr]">
+          <Reveal className="mt-3.5">
+            <section aria-labelledby="personal-contacts" className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
+              <h2 id="personal-contacts" className="shrink-0 text-[14px]">{t('contact.personal')}</h2>
+              <ul className="grid flex-1 gap-2 min-[480px]:grid-cols-2">
+                {site.personalContacts.map((contact) => (
+                  <li key={contact.name}>
+                    <a
+                      href={`tel:${contact.number}`}
+                      className="flex items-center gap-2.5 rounded-xl bg-mist/70 px-3 py-2.5 text-[12.5px] text-ink transition-colors hover:bg-mint"
+                    >
+                      <Phone size={15} className="shrink-0 text-emerald-deep" aria-hidden="true" />
+                      <span className="font-semibold">{contact.name}</span>
+                      <span className="whitespace-nowrap text-slate-body">{contact.display}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </Reveal>
+
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
             <Reveal>
               <div className="card overflow-hidden">
-                <div className="relative h-[220px] w-full overflow-hidden bg-[linear-gradient(140deg,#13221F,#1B5E4B_70%,#10B981)] sm:h-[300px]">
-                  <div className="pointer-events-none absolute inset-0 circuit-light opacity-40" aria-hidden="true" />
-                  <div className="absolute inset-0 grid place-items-center">
-                    <span className="relative grid h-14 w-14 place-items-center">
-                      <span className="absolute inset-0 animate-ping rounded-full bg-white/15" />
-                      <span className="relative grid h-11 w-11 place-items-center rounded-full bg-white text-ink shadow-lg">
-                        <MapPin size={19} />
-                      </span>
-                    </span>
-                  </div>
-                  <span className="absolute bottom-4 left-5 text-[13px] text-white/85" style={{ fontWeight: 620 }}>
-                    {lang === 'si' ? site.addressSi : site.addressEn}
-                  </span>
-                </div>
+                <iframe
+                  title={lang === 'si' ? 'Bishop Technologies සිතියම' : 'Map of Bishop Technologies'}
+                  src={site.mapEmbedUrl}
+                  className="block h-[240px] w-full border-0 bg-mist sm:h-[320px]"
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+                <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 border-b border-line px-5 py-3.5 text-[13px] font-semibold text-ink hover:text-emerald-deep hover:underline">
+                  <MapPin size={16} className="shrink-0 text-emerald-deep" aria-hidden="true" />
+                  {lang === 'si' ? site.addressSi : site.addressEn}
+                </a>
                 <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-2.5">
                     <Clock size={15} className="mt-0.5 shrink-0 text-emerald-deep" />
@@ -102,9 +121,9 @@ export default function ContactPage() {
                       <p className="mt-0.5 text-[12px] text-slate-body">{lang === 'si' ? site.hoursSi : site.hoursEn}</p>
                     </div>
                   </div>
-                  <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm self-start sm:self-auto">
-                    <MapPin size={14} />
-                    Google Maps
+                  <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary self-start sm:self-auto">
+                    <Navigation size={16} aria-hidden="true" />
+                    {t('contact.directions')}
                   </a>
                 </div>
               </div>
@@ -115,7 +134,7 @@ export default function ContactPage() {
                 <SectionHead eyebrow={t('home.processTitle')} title={t('pillars.trackerTitle')} />
                 <p className="-mt-4 flex-1 text-[12.5px] leading-relaxed text-slate-body">{t('pillars.trackerBody')}</p>
                 <div className="mt-4 flex flex-col gap-2">
-                  <a href={waLink(t('cta.button'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp">
+                  <a href={waLink(t('cta.button'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp whitespace-normal text-center">
                     <WhatsAppIcon size={17} />
                     {t('cta.button')}
                   </a>

@@ -1,16 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { useApp } from '../lib/store'
-import { normaliseRef } from '../lib/format'
+import { normaliseTrackingRef } from '../lib/tracking-model'
 
 export function TrackSearch({
   variant = 'hero',
   initial = '',
-  autoFocus = false,
+  prominent = false,
 }: {
   variant?: 'hero' | 'page'
   initial?: string
-  autoFocus?: boolean
+  prominent?: boolean
 }) {
   const { t, navigate } = useApp()
   const [value, setValue] = useState(initial)
@@ -18,7 +18,7 @@ export function TrackSearch({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const ref = normaliseRef(value)
+    const ref = normaliseTrackingRef(value)
     if (!ref) {
       setShake(true)
       window.setTimeout(() => setShake(false), 420)
@@ -30,7 +30,7 @@ export function TrackSearch({
   return (
     <form
       onSubmit={submit}
-      className={`group relative flex items-center gap-2 rounded-[20px] border bg-white p-1.5 transition-all duration-300 ${
+      className={`group relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-[20px] border bg-white p-1.5 transition-all duration-300 ${
         shake ? 'animate-[shake_.4s_ease]' : ''
       } ${
         variant === 'hero'
@@ -48,22 +48,24 @@ export function TrackSearch({
       <input
         value={value}
         onChange={(e) => setValue(e.target.value.toUpperCase())}
-        placeholder={t('track.quickPlaceholder')}
+        placeholder={prominent ? t('tracker.searchPlaceholder') : t('track.quickPlaceholder')}
         aria-label={t('track.inputLabel')}
-        autoFocus={autoFocus}
         autoCapitalize="characters"
         autoComplete="off"
         spellCheck={false}
+        maxLength={48}
+        required
         inputMode="text"
         className="min-w-0 flex-1 border-0 bg-transparent py-2 font-tabular text-[13.5px] tracking-wide text-ink outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[12px] placeholder:text-muted/80 sm:text-[15px] sm:placeholder:text-[13px]"
       />
       <button
         type="submit"
-        className={`btn btn-primary shrink-0 gap-1.5 px-3.5 text-[12.5px] sm:px-4 sm:text-[13px] ${
+        aria-label={prominent ? t('tracker.searchButton') : t('track.quickButton')}
+        className={`btn btn-primary shrink-0 gap-1.5 px-3.5 text-[12.5px] sm:px-4 sm:text-[13px] ${prominent ? 'col-span-3 sm:col-span-1' : ''} ${
           variant === 'hero' ? 'min-h-[42px]' : 'min-h-[40px]'
         }`}
       >
-        <span className="hidden xs:inline">{t('track.quickButton')}</span>
+        <span className={prominent ? '' : 'hidden xs:inline'}>{prominent ? t('tracker.searchButton') : t('track.quickButton')}</span>
         <ArrowRight size={15} />
       </button>
     </form>

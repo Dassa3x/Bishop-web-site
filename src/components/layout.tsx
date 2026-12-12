@@ -7,10 +7,10 @@ export { Section, SectionHead } from './brand'
 
 const navItems = [
   { labelKey: 'nav.home', path: '/' },
-  { labelKey: 'nav.repair', path: '/repair' },
   { labelKey: 'nav.track', path: '/track' },
   { labelKey: 'nav.store', path: '/store' },
   { labelKey: 'nav.software', path: '/software' },
+  { labelKey: 'nav.repair', path: '/repair' },
   { labelKey: 'nav.contact', path: '/contact' },
 ] as const
 
@@ -72,7 +72,7 @@ export function Header() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <LangToggle className="hidden sm:inline-flex xl:inline-flex" />
+            <LangToggle className="hidden sm:inline-flex" />
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -104,7 +104,7 @@ function MobileMenu() {
   return (
     <div
       className={`fixed inset-0 z-[70] xl:hidden ${menuOpen ? '' : 'pointer-events-none'}`}
-      aria-hidden={!menuOpen}
+      inert={!menuOpen}
     >
       <div
         onClick={() => setMenuOpen(false)}
@@ -116,7 +116,7 @@ function MobileMenu() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`absolute inset-x-0 top-0 origin-top rounded-b-[26px] bg-white p-5 pb-7 shadow-2xl transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute inset-x-0 top-0 max-h-dvh origin-top overflow-y-auto overscroll-contain rounded-b-[26px] bg-white p-5 pb-7 shadow-2xl transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           menuOpen ? 'translate-y-0' : '-translate-y-full'
         }`}
       >
@@ -141,6 +141,7 @@ function MobileMenu() {
                 key={item.path}
                 type="button"
                 onClick={() => navigate(item.path)}
+                aria-current={active ? 'page' : undefined}
                 style={{ transitionDelay: menuOpen ? `${60 + i * 40}ms` : '0ms' }}
                 className={`flex items-center justify-between border-b border-line/70 py-3.5 text-left text-[17px] transition-all duration-300 ${
                   menuOpen ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
@@ -174,9 +175,9 @@ function MobileMenu() {
             <WhatsAppIcon size={18} />
             {t('common.whatsapp')}
           </a>
-          <a href={`tel:${site.whatsapp}`} className="btn btn-ghost">
+          <a href={`tel:${site.hotline.number}`} className="btn btn-ghost">
             <Phone size={16} />
-            {site.phoneDisplay}
+            {site.hotline.display}
           </a>
         </div>
       </div>
@@ -207,7 +208,7 @@ export function Footer({ className = '' }: { className?: string }) {
                 <WhatsAppIcon size={16} />
               </a>
               <a
-                href={`tel:${site.whatsapp}`}
+                href={`tel:${site.hotline.number}`}
                 className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20"
                 aria-label={t('common.call')}
               >
@@ -249,13 +250,15 @@ export function Footer({ className = '' }: { className?: string }) {
           <div>
             <h3 className="mb-3.5 text-[11px] uppercase tracking-[0.16em] text-white/45">{t('footer.contact')}</h3>
             <ul className="space-y-3 text-[13.5px] text-white/70">
-              <li className="flex gap-2.5">
-                <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-bright" />
-                <span>{lang === 'si' ? site.addressSi : site.addressEn}</span>
+              <li>
+                <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex gap-2.5 hover:text-white">
+                  <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-bright" aria-hidden="true" />
+                  <span>{lang === 'si' ? site.addressSi : site.addressEn}</span>
+                </a>
               </li>
               <li className="flex gap-2.5">
                 <Phone size={15} className="mt-0.5 shrink-0 text-emerald-bright" />
-                <a href={`tel:${site.whatsapp}`} className="hover:text-white">{site.phoneDisplay}</a>
+                <a href={`tel:${site.hotline.number}`} className="hover:text-white">{site.hotline.display}</a>
               </li>
               <li className="flex gap-2.5">
                 <Mail size={15} className="mt-0.5 shrink-0 text-emerald-bright" />

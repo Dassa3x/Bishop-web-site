@@ -1,0 +1,228 @@
+import { randomBytes, scrypt as derive, scryptSync, timingSafeEqual } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { promisify } from 'node:util'
+import { demoProducts, demoProjects } from '../src/lib/demo-data.ts'
+import { createTrackingStore, digest, HttpError, textField } from './tracking.mjs'
+
+const scrypt = promisify(derive)
+const sessionDuration = 8 * 60 * 60 * 1000
+const cookieName = 'bishop_staff'
+const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+
+function json(response, data, status = 200, additionalHeaders = {}) {
+  response.writeHead(status, { ...jsonHeaders, ...additionalHeaders })
+  response.end(JSON.stringify(data))
+}
+
+async function readBody(request) {
+  if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new HttpError(415, 'Send JSON data.')
+  }
+  let length = 0
+  const chunks = []
+  for await (const chunk of request) {
+    length += chunk.length
+    if (length <= 96_000) chunks.push(chunk)
+  }
+  if (length > 96_000) throw new HttpError(413, 'The request is too large.')
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value
+  } catch { /* handled below */ }
+  throw new HttpError(400, 'The request contains invalid data.')
+}
+
+function createRateLimiter() {
+  const attempts = new Map()
+  let sweepAt = 0
+  return (request, action, maximum) => {
+    const now = Date.now()
+    if (now > sweepAt) {
+      for (const [key, entry] of attempts) {
+        if (entry.expires <= now) attempts.delete(key)
+      }
+      sweepAt = now + 60_000
+    }
+    const key = action + ':' + request.socket.remoteAddress
+    let entry = attempts.get(key)
+    if (!entry || entry.expires <= now) {
+      entry = { count: 0, expires: now + 10 * 60_000 }
+      attempts.set(key, entry)
+    }
+    if (++entry.count > maximum) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.')
+  }
+}
+
+function createCatalog(db) {
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS catalog (kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (kind, id));' +
+    'CREATE TABLE IF NOT EXISTS catalog_meta (id INTEGER PRIMARY KEY);'
+  )
+  const upsert = db.prepare('INSERT INTO catalog (kind, id, payload) VALUES (?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET payload = excluded.payload')
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    if (!db.prepare('SELECT id FROM catalog_meta WHERE id = 1').get()) {
+      for (const product of demoProducts) upsert.run('product', product.id, JSON.stringify(product))
+      for (const project of demoProjects) upsert.run('project', project.id, JSON.stringify(project))
+      db.exec('INSERT INTO catalog_meta (id) VALUES (1)')
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+  const list = db.prepare('SELECT payload FROM catalog WHERE kind = ?')
+  const remove = db.prepare("DELETE FROM catalog WHERE kind = 'product' AND id = ?")
+  return {
+    products: () => list.all('product').map(row => JSON.parse(row.payload)),
+    portfolio: () => list.all('project').map(row => JSON.parse(row.payload)).filter(item => item.published).sort((a, b) => a.sort - b.sort),
+    removeProduct: id => remove.run(id),
+    saveProduct: (draft, id) => {
+      const rawUrl = textField(draft.image_url ?? '', 2000, 'image link')
+      if (rawUrl && !/^https?:\/\//i.test(rawUrl) && !/^\/(?!\/)/.test(rawUrl)) throw new HttpError(400, 'Enter a valid image link.')
+      if (!Number.isFinite(draft.price) || !Number.isFinite(draft.stock)) throw new HttpError(400, 'Enter a valid price and stock count.')
+      const product = {
+        id,
+        name: textField(draft.name, 160, 'product name', true),
+        name_si: textField(draft.name_si, 160, 'product name'),
+        sku: textField(draft.sku, 80, 'SKU'),
+        category: textField(draft.category, 120, 'category'),
+        brand: textField(draft.brand, 120, 'brand'),
+        warranty: textField(draft.warranty, 160, 'warranty'),
+        price: Math.max(0, Math.round(draft.price)),
+        stock: Math.max(0, Math.round(draft.stock)),
+        image_url: rawUrl || null,
+        featured: draft.featured === true,
+        published: draft.published === true,
+        updated_at: new Date().toISOString(),
+      }
+      upsert.run('product', id, JSON.stringify(product))
+      return product
+    },
+  }
+}
+
+export function createWebsiteApi(env = process.env) {
+  const demo = env.BISHOP_DEMO === '1'
+  const filename = env.BISHOP_DB_PATH || resolve('data', demo ? 'bishop-demo.sqlite' : 'bishop.sqlite')
+  if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true, mode: 0o700 })
+  const db = new DatabaseSync(filename)
+  db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS website_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);")
+  const mode = demo ? 'demo' : 'live'
+  db.prepare("INSERT OR IGNORE INTO website_settings (name, value) VALUES ('mode', ?)").run(mode)
+  if (db.prepare("SELECT value FROM website_settings WHERE name = 'mode'").get().value !== mode) {
+    db.close()
+    throw new Error('Use separate SQLite files for demo and live records.')
+  }
+  const tickets = createTrackingStore(db, demo)
+  const catalog = createCatalog(db)
+
+  const email = env.BISHOP_ADMIN_EMAIL?.trim().toLowerCase()
+  const password = env.BISHOP_ADMIN_PASSWORD
+  if ((email || password) && (!email || !password || password.length < 14)) {
+    throw new Error('Configure BISHOP_ADMIN_EMAIL and a BISHOP_ADMIN_PASSWORD of at least 14 characters.')
+  }
+  const expectedOrigin = env.BISHOP_ORIGIN ? new URL(env.BISHOP_ORIGIN).origin : null
+  const secureCookie = expectedOrigin?.startsWith('https://') ? '; Secure' : ''
+  const salt = randomBytes(16)
+  const verifier = password ? scryptSync(password, salt, 64) : null
+  const credentialEpoch = digest((email ?? '') + '\0' + (password ?? ''))
+  const sessionDigest = token => digest(token + ':' + credentialEpoch)
+  const limit = createRateLimiter()
+
+  db.exec('CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL)')
+  const storeSession = db.prepare('INSERT INTO sessions (hash, email, expires) VALUES (?, ?, ?)')
+  const activeSession = db.prepare('SELECT email FROM sessions WHERE hash = ? AND expires > ?')
+  const clearSession = db.prepare('DELETE FROM sessions WHERE hash = ?')
+  const clearExpiredSessions = db.prepare('DELETE FROM sessions WHERE expires <= ?')
+
+  const cookie = (value, maxAge) => cookieName + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + maxAge + secureCookie
+  const sessionHash = request => {
+    const match = request.headers.cookie?.match(/(?:^|;\s*)bishop_staff=([A-Za-z0-9_-]{43})(?:;|$)/)
+    return match ? sessionDigest(match[1]) : ''
+  }
+  const signedIn = request => {
+    if (!verifier) return null
+    const session = activeSession.get(sessionHash(request), Date.now())
+    return session?.email === email ? email : null
+  }
+
+  async function dispatch(request, response, url) {
+    const method = request.method
+    const pathname = url.pathname
+    if (method !== 'GET') {
+      const origin = request.headers.origin
+      if (origin) {
+        let requestingOrigin
+        try { requestingOrigin = new URL(origin) } catch { throw new HttpError(403, 'Open the website directly before submitting this request.') }
+        if (expectedOrigin ? requestingOrigin.origin !== expectedOrigin : requestingOrigin.host !== request.headers.host) {
+          throw new HttpError(403, 'Open the website directly before submitting this request.')
+        }
+      }
+      if (request.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Cross-site requests are unavailable.')
+    }
+    if (method === 'GET' && pathname === '/api/site') {
+      return json(response, { tickets: tickets.board(), products: catalog.products().filter(item => item.published), projects: catalog.portfolio(), demo })
+    }
+    if (method === 'GET' && pathname === '/api/tracking') {
+      return json(response, tickets.lookup(url.searchParams.get('ref') ?? ''))
+    }
+    if (method === 'POST' && pathname === '/api/tracking/access') {
+      limit(request, 'tracking-access', 90)
+      const { ref, key } = await readBody(request)
+      return json(response, tickets.lookup(ref, textField(key, 160, 'private access key', true)))
+    }
+    if (method === 'GET' && pathname === '/api/session') {
+      return json(response, { email: signedIn(request) })
+    }
+    if (method === 'POST' && pathname === '/api/session') {
+      if (!verifier) throw new HttpError(503, 'Staff sign-in has not been configured.')
+      limit(request, 'staff-login', 18)
+      const submitted = await readBody(request)
+      const login = textField(submitted.email, 254, 'email', true).toLowerCase()
+      textField(submitted.password, 512, 'password', true)
+      const candidate = await scrypt(submitted.password, salt, 64)
+      if (!timingSafeEqual(candidate, verifier) || login !== email) throw new HttpError(401, 'Email or password is incorrect.')
+      clearExpiredSessions.run(Date.now())
+      clearSession.run(sessionHash(request))
+      const token = randomBytes(32).toString('base64url')
+      storeSession.run(sessionDigest(token), email, Date.now() + sessionDuration)
+      return json(response, { email }, 200, { 'Set-Cookie': cookie(token, sessionDuration / 1000) })
+    }
+    if (method === 'DELETE' && pathname === '/api/session') {
+      clearSession.run(sessionHash(request))
+      return json(response, {}, 200, { 'Set-Cookie': cookie('', 0) })
+    }
+    if (pathname.startsWith('/api/admin/')) {
+      if (!signedIn(request)) throw new HttpError(401, 'Sign in to access staff records.')
+      if (method === 'GET' && pathname === '/api/admin/tickets') return json(response, tickets.all())
+      if (method === 'GET' && pathname === '/api/admin/products') return json(response, catalog.products())
+      if (method === 'POST' && pathname === '/api/admin/tickets') return json(response, tickets.save(await readBody(request)), 201)
+      const ticket = pathname.match(/^\/api\/admin\/tickets\/([a-z0-9-]{1,80})$/i)
+      if (method === 'PUT' && ticket) return json(response, tickets.save(await readBody(request), ticket[1]))
+      const product = pathname.match(/^\/api\/admin\/products\/([a-z0-9-]{1,80})$/i)
+      if (method === 'PUT' && product) return json(response, catalog.saveProduct(await readBody(request), product[1]))
+      if (method === 'DELETE' && product) {
+        catalog.removeProduct(product[1])
+        return json(response, {})
+      }
+    }
+    throw new HttpError(404, 'The requested resource is unavailable.')
+  }
+
+  const middleware = (request, response, next) => {
+    if (!request.url?.startsWith('/api/')) return next()
+    const url = new URL(request.url, 'http://localhost')
+    dispatch(request, response, url).catch(error => {
+      if (response.headersSent || response.destroyed) return
+      if (error instanceof HttpError) json(response, { error: error.message }, error.status)
+      else {
+        console.error('Website API error:', error)
+        json(response, { error: 'The server could not complete your request.' }, 500)
+      }
+    })
+  }
+  return { middleware, close: () => db.close() }
+}

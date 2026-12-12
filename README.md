@@ -1,38 +1,39 @@
-# Bishop Technologies — website
+# Bishop Technologies website
 
-The public face of Bishop Technologies: a mobile-first, bilingual (English /
-සිංහල) marketing site with a **live job tracker**, a **POS-synced hardware
-store** with WhatsApp checkout, and a **partner control panel**.
+A bilingual React and Vite site for repairs, custom software, and the hardware catalog. The public service tracker and staff dashboard share a Node.js API and a persistent SQLite database.
 
-Lives in `web/` next to the existing Electron POS. It is a separate app with its
-own dependencies so the desktop build is untouched.
+## Local development
 
-```bash
-cd web
-npm install
-npm run dev        # http://localhost:5174
+Use Node.js 24.12 or later.
+
+```sh
+npm ci
+npm run dev
 ```
 
-**Frontend only — no database, no backend, no keys.** Every page runs against
-seeded content held in the browser's localStorage, so the shop, the tracker and
-the partner panel are all explorable offline and nothing leaves the device.
-`/admin` accepts `partner@bishoptechnologies.lk` / `bishop2026`.
+Vite runs the API on the same origin as the frontend. Open `http://localhost:5174/track` for the public board. See [START-HERE.md](START-HERE.md) for staff access and demo configuration.
 
-Deploying is just a static build: point any static host (Cloudflare Pages,
-Netlify, GitHub Pages, `npx serve dist`) at `dist/`.
+## Production
 
-## What is inside
+```sh
+npm ci
+npm test
+npm run build
+npm start
+```
 
-| Route | Purpose |
-| --- | --- |
-| `/` | Hero with quick-track, 3 pillars, live workshop pulse, process, featured picks, recent builds |
-| `/repair` | PC & laptop repair: fault list, typical prices, 5-step process, WhatsApp booking form pre-filled with device + fault, FAQ, track lookup | Repair tab |
-| `/track` | Receipt lookup (`BT-1042` / `SW-205`), milestone timeline, technician notes, live queue |
-| `/store` | Live stock, instant search, category + price pills, one-tap WhatsApp orders |
-| `/software` | Services, portfolio, 5-step workflow, stacks, WhatsApp CTA |
-| `/contact` | Channels, hours, map link |
-| `/admin` | Partner sign-in, repairs + projects + store CRUD, live-strip stats |
-| `/privacy`, `/terms` | Bilingual policy pages |
+Run `npm start` with the configuration in [`.env.example`](.env.example). The Node server serves `dist/` and `/api/` together. Use an HTTPS reverse proxy with `BISHOP_ORIGIN` set to the public HTTPS origin. Set `BISHOP_DB_PATH` to a file on persistent, access-controlled storage and include it in your backup plan. Deploy one database-backed origin so browser requests, staff sessions and public updates reach the same records.
+
+Static hosting alone can serve the frontend asset files. The service tracker, stock controls and sign-in require the Node server. The site keeps the existing catalog and portfolio as initial content. Staff manage stock through the website.
+
+## Tracking
+
+- `/track` has separate software and repair boards, workflow filters, summary counts and tracking-ID lookup. The browser refreshes the boards every 30 seconds while the tab is visible.
+- `/admin` requires a configured staff login. Staff can create and edit tickets, move cards between stages, add customer updates, issue access keys, change public visibility, archive records and manage store items.
+- Public tracking returns anonymized IDs and workflow data. A private access key unlocks the customer-facing ticket and updates. Customer contact information and internal notes are accessible only in the staff dashboard.
+- Demo tickets are opt-in using `BISHOP_DEMO=1`. They use a separate database by default and carry visible demo labels.
+
+`npm test` exercises the API, staff authorization, public and private payloads, workflow edits and restart persistence. `npm run build` type-checks and bundles the site.
 
 ## Design system
 
@@ -61,40 +62,3 @@ reveals, 300 ms control transitions, all with `cubic-bezier(.22,1,.36,1)`.
 2. Four-service overview strip linking to each destination page.
 3. Live workshop pulse and queue preview.
 4. Featured store picks, why-Bishop, process, WhatsApp banner.
-
-## Mobile first
-
-- Sticky top bar + a **thumb-zone bottom tab bar** (Home · Repair · Track · Store · Menu) on phones.
-- 44 px+ tap targets, `env(safe-area-inset-bottom)` padding, no horizontal
-  overflow at 320–430 px.
-- Store filters collapse into a bottom sheet; carousels use native scroll snap.
-- Verified at 390 px and 1280 px with zero horizontal scroll on every route.
-
-## Structure
-
-```
-web/
-├── src/
-│   ├── lib/           i18n (+ full Sinhala dictionary), api (localStorage store), types, format helpers, store
-│   ├── components/    brand, layout (header/footer/reveal), job, store-card, track-search, bottom-nav
-│   └── pages/         home, track, store, software, contact, admin, legal
-├── scripts/ssr-check.tsx                     render smoke test for every page
-└── public/            _headers, _redirects, brand mark
-```
-
-## Checks
-
-```bash
-npm run typecheck
-npm run build
-
-```
-
-The render smoke test renders all nine pages in Node (no browser needed):
-
-```bash
-npx esbuild scripts/ssr-check.tsx --bundle --platform=node --format=cjs \
-  --outfile=/tmp/ssr.cjs --loader:.css=empty --jsx=automatic \
-  --define:import.meta.env='{}' \
-  && node /tmp/ssr.cjs
-```

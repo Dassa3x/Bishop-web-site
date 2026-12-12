@@ -24,7 +24,7 @@ import { Reveal, SectionHead } from '../components/layout'
 import { Logo, WhatsAppIcon, waLink } from '../components/brand'
 import { TrackSearch } from '../components/track-search'
 import { ProductCard } from '../components/store-card'
-import { QueueRow } from '../components/job'
+import { PublicServiceRow } from '../components/service-board'
 
 /* --------------------------------- hero -------------------------------- */
 
@@ -47,7 +47,7 @@ function Hero() {
           {/* ---------------- left: the pitch ---------------- */}
           <div className="min-w-0">
             <div className="inline-flex animate-[fade-up_.6s_cubic-bezier(.22,1,.36,1)_both] items-center gap-2 rounded-full border border-line bg-white/90 px-3 py-1.5 shadow-[0_6px_20px_-16px_rgba(19,34,31,.6)]">
-              <span className="dot-live" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-bright" aria-hidden="true" />
               <span className="text-[11px] text-slate-body" style={{ fontWeight: 600 }}>{t('hero.badge')}</span>
             </div>
 
@@ -175,10 +175,10 @@ function HeroArt() {
 }
 
 function HeroPanel() {
-  const { t, pulse, products, jobs, lang, navigate } = useApp()
+  const { t, pulse, products, jobs, lang, navigate, live, demo, error } = useApp()
   const featured = useMemo(() => products.filter((p) => p.featured).slice(0, 2), [products])
   const active = useMemo(
-    () => jobs.filter((j) => j.status !== 'done').sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 2),
+    () => jobs.filter(job => job.stage !== 'completed').slice(0, 2),
     [jobs],
   )
 
@@ -191,8 +191,8 @@ function HeroPanel() {
           <div className="pointer-events-none absolute inset-0 circuit-light opacity-25" aria-hidden="true" />
           <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.16em] text-white/60" style={{ fontWeight: 650 }}>
-              <span className="dot-live" />
-              {t('common.live')}
+              {live && <><span className="dot-live" />{t('common.live')}</>}
+              {demo && t('tracker.demo')}
             </span>
             <Logo size={26} showWordmark={false} />
           </div>
@@ -227,9 +227,9 @@ function HeroPanel() {
             </button>
           </div>
           <div className="space-y-2">
-            {active.length === 0 && <p className="rounded-xl bg-mist px-3 py-3 text-[12px] text-muted">{t('track.queueEmpty')}</p>}
+            {active.length === 0 && <p className="rounded-xl bg-mist px-3 py-3 text-[12px] text-muted">{t(error ? 'tracker.connectionError' : 'tracker.noServices')}</p>}
             {active.map((job) => (
-              <QueueRow key={job.id} job={job} onOpen={() => navigate(`/track?ref=${encodeURIComponent(job.ref)}`)} />
+              <PublicServiceRow key={job.ref} ticket={job} onOpen={() => navigate({ name: 'track', ref: job.ref })} />
             ))}
           </div>
         </div>
@@ -280,17 +280,9 @@ function PulseStat({ value, label }: { value: number; label: string }) {
   )
 }
 
-function fillTrackSearch(ref: string) {
-  const input = document.querySelector<HTMLInputElement>('input[aria-label]')
-  if (!input) return
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-  setter?.call(input, ref)
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-  input.focus()
-}
-
 function TrackingBand() {
-  const { t } = useApp()
+  const { t, demo, jobs, navigate } = useApp()
+  const samples = jobs.filter(job => job.demo).slice(0, 3)
   return (
     <section className="relative border-y border-line bg-mist/70">
       <div className="pointer-events-none absolute inset-0 circuit opacity-50" aria-hidden="true" />
@@ -310,20 +302,20 @@ function TrackingBand() {
           <div className="mt-2.5">
             <TrackSearch variant="hero" />
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-            <span className="text-[10.5px] text-muted">{t('trackBand.examples')}</span>
-            {['BT-1042', 'BT-1044', 'SW-205'].map((ref) => (
+          {demo && samples.length > 0 && <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+            <span className="text-[10.5px] text-muted">{t('tracker.demo')}</span>
+            {samples.map(({ ref }) => (
               <button
                 key={ref}
                 type="button"
-                onClick={() => fillTrackSearch(ref)}
+                onClick={() => navigate({ name: 'track', ref })}
                 className="rounded-full border border-line bg-white px-2.5 py-1 font-tabular text-[10.5px] text-emerald-deep transition hover:border-emerald/40 hover:bg-white"
                 style={{ fontWeight: 650 }}
               >
                 {ref}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
       </div>
     </section>
@@ -361,7 +353,6 @@ function StoreBanner() {
 
             <span className="min-w-0 flex-1 text-center sm:text-left">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cbe8db] bg-white px-2.5 py-1 text-[9.5px] uppercase tracking-[0.14em] text-emerald-deep" style={{ fontWeight: 700 }}>
-                <span className="dot-live" />
                 {t('storeBanner.eyebrow')}
               </span>
               <span className="mt-1 block text-[19px] leading-[1.18] text-ink sm:mt-2 sm:text-[26px] lg:text-[29px]">
@@ -575,8 +566,8 @@ export function WhatsAppBand() {
                   <WhatsAppIcon size={18} />
                   {t('cta.button')}
                 </a>
-                <a href={`tel:${site.whatsapp}`} className="btn btn-lg border-white/15 bg-white/[0.07] text-white hover:bg-white/[0.12]">
-                  {site.phoneDisplay}
+                <a href={`tel:${site.hotline.number}`} className="btn btn-lg border-white/15 bg-white/[0.07] text-white hover:bg-white/[0.12]">
+                  {site.hotline.display}
                 </a>
               </div>
             </div>
@@ -590,14 +581,14 @@ export function WhatsAppBand() {
 /* ------------------------------ nearby bar ----------------------------- */
 
 function LocationStrip() {
-  const { t, lang } = useApp()
+  const { lang } = useApp()
   return (
     <div className="border-t border-line bg-mist/60">
       <div className="wrap flex flex-col gap-2 py-4 text-[11.5px] text-slate-body sm:flex-row sm:items-center sm:justify-between">
-        <span className="inline-flex items-center gap-1.5">
-          <MapPin size={13} className="text-emerald-deep" />
+        <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 self-start hover:text-emerald-deep sm:self-auto">
+          <MapPin size={13} className="shrink-0 text-emerald-deep" aria-hidden="true" />
           {lang === 'si' ? site.addressSi : site.addressEn}
-        </span>
+        </a>
         <span className="inline-flex items-center gap-1.5">
           <Cpu size={13} className="text-emerald-deep" />
           {lang === 'si' ? site.hoursSi : site.hoursEn}

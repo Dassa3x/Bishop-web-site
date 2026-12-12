@@ -61,7 +61,6 @@ export default function StorePage() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-[600px]">
               <p className="eyebrow">
-                <span className="dot-live" />
                 {t('store.stockNote')}
               </p>
               <h1 className="mt-3 text-[30px] leading-[1.06] sm:text-[42px]">{t('store.pageTitle')}</h1>

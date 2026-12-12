@@ -6,6 +6,7 @@ import '@fontsource/noto-sans-sinhala/500.css'
 import '@fontsource/noto-sans-sinhala/600.css'
 import '@fontsource/noto-sans-sinhala/700.css'
 import './index.css'
+import './service-tracking.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

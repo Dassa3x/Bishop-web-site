@@ -30,14 +30,6 @@ export default function SoftwarePage() {
     },
   ]
 
-  const steps = [
-    { title: t('software.p1Title'), body: t('software.p1Body') },
-    { title: t('software.p2Title'), body: t('software.p2Body') },
-    { title: t('software.p3Title'), body: t('software.p3Body') },
-    { title: t('software.p4Title'), body: t('software.p4Body') },
-    { title: t('software.p5Title'), body: t('software.p5Body') },
-  ]
-
   return (
     <div className="page-enter">
       {/* hero */}
@@ -85,7 +77,7 @@ export default function SoftwarePage() {
 {`export const milestone = {
   step: "Parts replaced",
   done: `}<span className="text-emerald-bright">true</span>{`,
-  pushedBy: "shop-pos",
+  pushedBy: "workshop",
 }
 
 `}<span className="text-white/20">{'// customers see it instantly'}</span>{`
@@ -95,7 +87,6 @@ await push(job, {
                 </pre>
               </div>
               <div className="absolute -bottom-5 -left-5 flex items-center gap-2 rounded-full border border-white/12 bg-[#0d1a17] px-3.5 py-2 shadow-lg">
-                <span className="dot-live" />
                 <span className="text-[10.5px] text-white/70" style={{ fontWeight: 600 }}>{t('pulse.updated')}</span>
               </div>
             </div>
@@ -179,31 +170,6 @@ await push(job, {
               </Reveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* process */}
-      <section className="bg-white py-14 sm:py-20">
-        <div className="wrap">
-          <SectionHead eyebrow={t('pulse.title')} title={t('software.processTitle')} lead={t('software.processLead')} />
-          <div className="relative">
-            <div className="absolute left-[19px] top-2 hidden h-[calc(100%-16px)] w-px bg-line sm:block" aria-hidden="true" />
-            <div className="space-y-0">
-              {steps.map((step, i) => (
-                <Reveal key={step.title} delay={i * 70}>
-                  <div className="relative flex gap-4 pb-6 last:pb-0 sm:gap-5">
-                    <span className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-white font-tabular text-[12px] text-ink shadow-sm" style={{ fontWeight: 700 }}>
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <div className="flex-1 rounded-[18px] border border-line bg-white p-4 transition-all duration-300 hover:border-line-strong hover:shadow-[0_18px_36px_-30px_rgba(19,34,31,.6)]">
-                      <h3 className="text-[14.5px]">{step.title}</h3>
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-slate-body">{step.body}</p>
-                    </div>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
 
           <Reveal>
             <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[#cbe8db] bg-[linear-gradient(120deg,#f1fbf6,#ffffff)] p-5 sm:flex-row sm:items-center">
@@ -226,7 +192,7 @@ await push(job, {
       <WhatsAppBand />
       <div className="border-t border-line bg-mist/60">
         <div className="wrap py-4 text-center text-[11.5px] text-slate-body">
-          {site.phoneDisplay} · {site.email}
+          <a href={`tel:${site.hotline.number}`} className="hover:text-ink hover:underline">{site.hotline.display}</a> · {site.email}
         </div>
       </div>
     </div>
