@@ -1,13 +1,30 @@
-import { useMemo, useState } from 'react'
-import { ArrowUpDown, PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  ArrowUpDown,
+  ChevronDown,
+  LayoutList,
+  PackageSearch,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { useApp } from '../lib/store'
 import { priceBandOf, stockState } from '../lib/format'
-import type { PriceBand, StoreQuery } from '../lib/types'
-import { Reveal, SectionHead } from '../components/layout'
+import type { PriceBand, StockFilter, StoreQuery } from '../lib/types'
+import { Reveal } from '../components/layout'
 import { WhatsAppIcon, waLink } from '../components/brand'
 import { ProductCard } from '../components/store-card'
+import type { DictKey } from '../lib/i18n'
 
-const bands: { id: PriceBand | 'any'; key: string }[] = [
+const stockOptions: { id: StockFilter; key: DictKey }[] = [
+  { id: 'any', key: 'store.stockAny' },
+  { id: 'in', key: 'store.inStock' },
+  { id: 'low', key: 'store.stockLow' },
+  { id: 'out', key: 'store.outStock' },
+]
+
+const bandOptions: { id: PriceBand | 'any'; key: DictKey }[] = [
   { id: 'any', key: 'store.priceAny' },
   { id: 'under', key: 'store.priceUnder' },
   { id: 'mid', key: 'store.priceMid' },
@@ -15,22 +32,79 @@ const bands: { id: PriceBand | 'any'; key: string }[] = [
   { id: 'top', key: 'store.priceTop' },
 ]
 
+const sortOptions: { id: StoreQuery['sort']; key: DictKey }[] = [
+  { id: 'new', key: 'store.sortNew' },
+  { id: 'low', key: 'store.sortLow' },
+  { id: 'high', key: 'store.sortHigh' },
+  { id: 'name', key: 'store.sortName' },
+]
+
+const DEFAULT_QUERY: StoreQuery = { search: '', categories: [], band: 'any', stock: 'any', sort: 'new' }
+
+type Panel = 'filters' | 'categories'
+
 export default function StorePage() {
   const { t, products, loading } = useApp()
-  const [query, setQuery] = useState<StoreQuery>({ search: '', category: 'all', band: 'any', sort: 'new' })
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [query, setQuery] = useState<StoreQuery>(DEFAULT_QUERY)
+  const [openPanel, setOpenPanel] = useState<Panel | null>(null)
 
-  const categories = useMemo(() => {
-    const set = new Map<string, number>()
-    products.forEach((p) => set.set(p.category, (set.get(p.category) || 0) + 1))
-    return [{ id: 'all', count: products.length }, ...Array.from(set.entries()).map(([id, count]) => ({ id, count }))]
+  const patch = (p: Partial<StoreQuery>) => setQuery((q) => ({ ...q, ...p }))
+
+  const togglePanel = (p: Panel) => setOpenPanel((cur) => (cur === p ? null : p))
+  const closePanel = () => setOpenPanel(null)
+
+  const resetAll = () => setQuery(DEFAULT_QUERY)
+  const resetFilters = () => setQuery((q) => ({ ...q, categories: [], band: 'any', stock: 'any' }))
+
+  const categorySelected = query.categories[0] ?? 'all'
+
+  const selectCategory = (id: string) => {
+    setQuery((q) => ({ ...q, categories: id === 'all' ? [] : [id] }))
+    closePanel()
+  }
+
+  // close any open panel on outside click / Escape
+  useEffect(() => {
+    if (!openPanel) return
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (target?.closest?.('[data-panel-toggle]') || target?.closest?.('[data-panel]')) return
+      closePanel()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closePanel()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [openPanel])
+
+  // lock body scroll behind the mobile sheet only
+  useEffect(() => {
+    if (openPanel !== 'filters') return
+    if (!window.matchMedia('(max-width: 639px)').matches) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [openPanel])
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>()
+    products.forEach((p) => map.set(p.category, (map.get(p.category) || 0) + 1))
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
   }, [products])
 
   const results = useMemo(() => {
     const q = query.search.trim().toLowerCase()
     const list = products.filter((p) => {
-      if (query.category !== 'all' && p.category !== query.category) return false
+      if (query.categories.length > 0 && !query.categories.includes(p.category)) return false
       if (query.band !== 'any' && priceBandOf(p.price) !== query.band) return false
+      if (query.stock !== 'any' && stockState(p) !== query.stock) return false
       if (!q) return true
       return (
         p.name.toLowerCase().includes(q) ||
@@ -48,55 +122,151 @@ export default function StorePage() {
     }
   }, [products, query])
 
-  const activeFilters =
-    (query.category !== 'all' ? 1 : 0) + (query.band !== 'any' ? 1 : 0) + (query.search.trim() ? 1 : 0)
+  const activeFilterCount =
+    (query.categories.length > 0 ? 1 : 0) + (query.band !== 'any' ? 1 : 0) + (query.stock !== 'any' ? 1 : 0)
 
   const inStockCount = results.filter((p) => stockState(p) !== 'out').length
+
+  const sortLabel = t(sortOptions.find((o) => o.id === query.sort)?.key ?? 'store.sortNew')
+
+  const bandLabel = bandOptions.find((o) => o.id === query.band)?.key
+  const stockLabel = stockOptions.find((o) => o.id === query.stock)?.key
+
+  const panelButtonClass = (active: boolean) =>
+    `grid h-11 w-full place-items-center gap-1.5 rounded-[14px] border px-3 text-[12px] transition-colors active:scale-95 ${
+      active
+        ? 'border-ink bg-ink text-white'
+        : 'border-line bg-white text-ink hover:border-line-strong'
+    }`
+
+  const categoryButtonLabel = categorySelected === 'all' ? t('store.allCategories') : categorySelected
+
+  const filterPanel = (
+    <div className="flex flex-col gap-4">
+      {/* Availability */}
+      <section>
+        <p className="label">{t('store.availability')}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {stockOptions.map((opt) => {
+            const active = query.stock === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ stock: active ? 'any' : opt.id })}
+                className="chip h-9 text-[12.5px]"
+              >
+                {t(opt.key)}
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Price */}
+      <section>
+        <p className="label">{t('store.price')}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {bandOptions.map((opt) => {
+            const active = query.band === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => patch({ band: active ? 'any' : opt.id })}
+                className="chip h-9 text-[12.5px]"
+              >
+                {t(opt.key)}
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Sort */}
+      <section>
+        <p className="label">{t('store.sort')}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {sortOptions.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={query.sort === opt.id}
+              onClick={() => patch({ sort: opt.id })}
+              className="chip h-9 text-[12.5px]"
+            >
+              {t(opt.key)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Footer actions */}
+      <div className="mt-1 flex gap-2 border-t border-line pt-4">
+        <button type="button" onClick={resetAll} className="btn btn-ghost flex-1 py-2.5 text-[13px]">
+          {t('store.reset')}
+        </button>
+        <button
+          type="button"
+          onClick={closePanel}
+          className="btn btn-primary flex-1 py-2.5 text-[13px]"
+        >
+          {t('store.showResults', { n: results.length })}
+        </button>
+      </div>
+    </div>
+  )
+
+  const categoryMenu = (
+    <div className="flex flex-col p-1.5">
+      <p className="px-3 pb-1.5 pt-2 text-[10px] uppercase tracking-[0.1em] text-muted" style={{ fontWeight: 620 }}>
+        {t('store.category')}
+      </p>
+      {[{ id: 'all', count: products.length } as { id: string; count: number }, ...categoryCounts.map(([id, count]) => ({ id, count }))].map(({ id, count }) => {
+        const active = categorySelected === id
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => selectCategory(id)}
+            className={`flex w-full items-center justify-between gap-2 rounded-[10px] px-3 py-2.5 text-left text-[13px] transition-colors ${
+              active ? 'bg-ink text-white' : 'text-ink hover:bg-mist'
+            }`}
+            style={{ fontWeight: active ? 640 : 560 }}
+          >
+            <span className="truncate">{id === 'all' ? t('common.all') : id}</span>
+            <span className={`font-tabular text-[10.5px] ${active ? 'text-white/60' : 'text-muted'}`}>{count}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
     <div className="page-enter">
       <section className="relative overflow-hidden border-b border-line bg-white">
         <div className="pointer-events-none absolute inset-0 circuit circuit-fade opacity-70" aria-hidden="true" />
         <div className="wrap relative pb-7 pt-9 sm:pb-10 sm:pt-14">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-[600px]">
-              <p className="eyebrow">
-                {t('store.stockNote')}
-              </p>
-              <h1 className="mt-3 text-[30px] leading-[1.06] sm:text-[42px]">{t('store.pageTitle')}</h1>
-              <p className="mt-3 text-[14px] leading-relaxed text-slate-body sm:text-[15.5px]">{t('store.pageLead')}</p>
-            </div>
-            <a href={waLink(t('cta.button'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-sm self-start">
-              <WhatsAppIcon size={16} />
-              {t('common.whatsapp')}
-            </a>
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 gap-2 sm:max-w-[440px]">
-            {[
-              { label: t('store.statInStock'), value: products.filter((p) => p.stock > 3).length, tone: 'text-emerald-deep' },
-              { label: t('store.statLow'), value: products.filter((p) => p.stock > 0 && p.stock <= 3).length, tone: 'text-[#8a5b12]' },
-              { label: t('store.statCategories'), value: categories.length - 1, tone: 'text-ink' },
-            ].map((stat) => (
-              <div key={stat.label} className="rounded-2xl border border-line bg-white/70 px-3 py-2.5 backdrop-blur-sm">
-                <p className={`font-tabular text-[18px] leading-none ${stat.tone}`} style={{ fontWeight: 700 }}>
-                  {String(stat.value).padStart(2, '0')}
-                </p>
-                <p className="mt-1 text-[9.5px] uppercase tracking-[0.08em] text-muted" style={{ fontWeight: 620 }}>{stat.label}</p>
-              </div>
-            ))}
+          <div className="max-w-[600px]">
+            <p className="eyebrow">{t('store.stockNote')}</p>
+            <h1 className="mt-3 text-[30px] leading-[1.06] sm:text-[42px]">{t('store.pageTitle')}</h1>
+            <p className="mt-3 text-[14px] leading-relaxed text-slate-body sm:text-[15.5px]">{t('store.pageLead')}</p>
           </div>
         </div>
       </section>
 
       <div className="sticky top-[66px] z-30 border-b border-line bg-white/90 glass sm:top-[74px]">
         <div className="wrap py-3">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+            {/* search */}
+            <div className="relative min-w-0 flex-1">
               <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
               <input
                 value={query.search}
-                onChange={(e) => setQuery((q) => ({ ...q, search: e.target.value }))}
+                onChange={(e) => patch({ search: e.target.value })}
                 placeholder={t('store.searchPlaceholder')}
                 aria-label={t('store.searchPlaceholder')}
                 className="field pl-10 pr-9 text-[13.5px]"
@@ -105,7 +275,7 @@ export default function StorePage() {
               {query.search && (
                 <button
                   type="button"
-                  onClick={() => setQuery((q) => ({ ...q, search: '' }))}
+                  onClick={() => patch({ search: '' })}
                   className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-mist text-muted"
                   aria-label={t('common.clear')}
                 >
@@ -113,80 +283,131 @@ export default function StorePage() {
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setSheetOpen(true)}
-              className="relative grid h-11 shrink-0 place-items-center gap-1.5 rounded-[14px] border border-line bg-white px-3.5 text-[12.5px] text-ink transition hover:border-line-strong active:scale-95 sm:hidden"
-              style={{ fontWeight: 620 }}
-            >
-              <SlidersHorizontal size={16} />
-              {activeFilters > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-emerald-bright text-[9px] text-white" style={{ fontWeight: 700 }}>
-                  {activeFilters}
-                </span>
-              )}
-            </button>
-            <select
-              value={query.sort}
-              onChange={(e) => setQuery((q) => ({ ...q, sort: e.target.value as StoreQuery['sort'] }))}
-              className="hidden h-11 shrink-0 rounded-[14px] border border-line bg-white px-3 text-[12.5px] text-ink outline-none transition hover:border-line-strong sm:block"
-              aria-label={t('store.sort')}
-              style={{ fontWeight: 600 }}
-            >
-              <option value="new">{t('store.sortNew')}</option>
-              <option value="low">{t('store.sortLow')}</option>
-              <option value="high">{t('store.sortHigh')}</option>
-              <option value="name">{t('store.sortName')}</option>
-            </select>
-          </div>
 
-          {/* category pills */}
-          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-            {categories.map((cat) => {
-              const active = query.category === cat.id
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setQuery((q) => ({ ...q, category: cat.id }))}
-                  aria-pressed={active}
-                  className="chip h-8 shrink-0 gap-1.5 text-[12px]"
-                >
-                  {cat.id === 'all' ? t('common.all') : cat.id}
-                  <span className={`font-tabular text-[10px] ${active ? 'text-white/60' : 'text-muted'}`}>{cat.count}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* price bands (desktop) */}
-          <div className="mt-2 hidden gap-1.5 sm:flex">
-            {bands.map((band) => (
+            <div className="grid grid-cols-[1fr_1.4fr] items-center gap-2 sm:flex sm:items-center sm:gap-2">
+            {/* filters button + desktop popover */}
+            <div className="relative shrink-0">
               <button
-                key={band.id}
                 type="button"
-                onClick={() => setQuery((q) => ({ ...q, band: band.id }))}
-                aria-pressed={query.band === band.id}
-                className="chip h-7 border-none bg-mist text-[11.5px] data-[on=true]:bg-ink data-[on=true]:text-white"
-                data-on={query.band === band.id}
+                data-panel-toggle="filters"
+                onClick={() => togglePanel('filters')}
+                aria-expanded={openPanel === 'filters'}
+                aria-controls="store-filter-panel"
+                className={panelButtonClass(openPanel === 'filters')}
+                style={{ fontWeight: 620 }}
               >
-                {t(band.key as never)}
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal size={15} />
+                  <span>{t('store.filters')}</span>
+                  {activeFilterCount > 0 && (
+                    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-emerald-bright px-1 text-[9px] text-white" style={{ fontWeight: 700 }}>
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </span>
               </button>
-            ))}
+
+              {openPanel === 'filters' && (
+                <div
+                  id="store-filter-panel"
+                  data-panel="filters"
+                  className="absolute right-0 top-[calc(100%+10px)] hidden max-h-[72vh] w-[min(88vw,360px)] overflow-y-auto rounded-2xl border border-line bg-white p-5 shadow-[0_24px_60px_-20px_rgba(19,34,31,0.35)] sm:block"
+                >
+                  {filterPanel}
+                </div>
+              )}
+            </div>
+
+            {/* categories dropdown (single select) */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-panel-toggle="categories"
+                onClick={() => togglePanel('categories')}
+                aria-expanded={openPanel === 'categories'}
+                aria-controls="store-category-panel"
+                className={panelButtonClass(openPanel === 'categories')}
+                style={{ fontWeight: 620 }}
+              >
+                <span className="inline-flex max-w-[108px] items-center gap-1.5 sm:max-w-[168px]">
+                  <LayoutList size={15} className="shrink-0" />
+                  <span className="truncate">{categoryButtonLabel}</span>
+                  <ChevronDown size={12} className="shrink-0 opacity-60" />
+                </span>
+              </button>
+
+              {openPanel === 'categories' && (
+                <div
+                  id="store-category-panel"
+                  data-panel="categories"
+                  className="absolute right-0 top-[calc(100%+10px)] max-h-[70vh] w-[min(84vw,320px)] overflow-y-auto rounded-2xl border border-line bg-white py-1.5 shadow-[0_24px_60px_-20px_rgba(19,34,31,0.35)]"
+                >
+                  {categoryMenu}
+                </div>
+              )}
+            </div>
+            </div>
           </div>
         </div>
       </div>
 
       <div className="bg-mist/40 pb-14 pt-5 sm:pb-20">
         <div className="wrap">
-          <div className="mb-3.5 flex items-center justify-between">
+          {/* active filter pills — one aligned row */}
+          {activeFilterCount > 0 && (
+            <div className="mb-3.5 flex flex-wrap items-center gap-1.5">
+              {categorySelected !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => selectCategory('all')}
+                  className="pill pill-ink cursor-pointer transition hover:opacity-70"
+                  title={t('common.clear')}
+                >
+                  {categorySelected}
+                  <X size={10} />
+                </button>
+              )}
+              {query.band !== 'any' && bandLabel && (
+                <button
+                  type="button"
+                  onClick={() => patch({ band: 'any' })}
+                  className="pill pill-ink cursor-pointer transition hover:opacity-70"
+                  title={t('common.clear')}
+                >
+                  {t(bandLabel)}
+                  <X size={10} />
+                </button>
+              )}
+              {query.stock !== 'any' && stockLabel && (
+                <button
+                  type="button"
+                  onClick={() => patch({ stock: 'any' })}
+                  className="pill pill-ink cursor-pointer transition hover:opacity-70"
+                  title={t('common.clear')}
+                >
+                  {t(stockLabel)}
+                  <X size={10} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="ml-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-deep transition hover:underline"
+              >
+                <RotateCcw size={10} />
+                {t('store.reset')}
+              </button>
+            </div>
+          )}
+
+          <div className="mb-3.5 flex items-center justify-between gap-2">
             <p className="text-[12px] text-slate-body" style={{ fontWeight: 600 }}>
               {t('store.itemCount', { n: results.length })}
               <span className="text-muted"> · {inStockCount} {t('store.inStock').toLowerCase()}</span>
             </p>
             <span className="inline-flex items-center gap-1 text-[11px] text-muted">
               <ArrowUpDown size={11} />
-              {query.sort === 'new' ? t('store.sortNew') : query.sort === 'low' ? t('store.sortLow') : query.sort === 'high' ? t('store.sortHigh') : t('store.sortName')}
+              {sortLabel}
             </span>
           </div>
 
@@ -208,11 +429,7 @@ export default function StorePage() {
               <PackageSearch size={26} className="mx-auto text-muted/60" />
               <h2 className="mt-3 text-[17px]">{t('store.emptyTitle')}</h2>
               <p className="mt-1.5 text-[13px] text-slate-body">{t('store.emptyBody')}</p>
-              <button
-                type="button"
-                onClick={() => setQuery({ search: '', category: 'all', band: 'any', sort: 'new' })}
-                className="btn btn-quiet btn-sm mt-4"
-              >
+              <button type="button" onClick={resetAll} className="btn btn-quiet btn-sm mt-4">
                 {t('store.reset')}
               </button>
             </div>
@@ -242,89 +459,33 @@ export default function StorePage() {
         </div>
       </div>
 
-      {/* mobile filter sheet */}
-      <div className={`fixed inset-0 z-[60] sm:hidden ${sheetOpen ? '' : 'pointer-events-none'}`} aria-hidden={!sheetOpen}>
+      {/* mobile filter sheet (filters only) */}
+      <div className={`fixed inset-0 z-[60] sm:hidden ${openPanel === 'filters' ? '' : 'pointer-events-none'}`} aria-hidden={openPanel !== 'filters'}>
         <div
-          onClick={() => setSheetOpen(false)}
-          className={`absolute inset-0 bg-ink/45 transition-opacity duration-300 ${sheetOpen ? 'opacity-100' : 'opacity-0'}`}
+          onClick={closePanel}
+          className={`absolute inset-0 bg-ink/45 transition-opacity duration-300 ${openPanel === 'filters' ? 'opacity-100' : 'opacity-0'}`}
         />
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={t('store.category')}
-          className={`absolute inset-x-0 bottom-0 rounded-t-[24px] bg-white p-5 pb-8 transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            sheetOpen ? 'translate-y-0' : 'translate-y-full'
+          aria-label={t('store.filters')}
+          data-panel="filters"
+          className={`absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-[24px] bg-white p-5 pb-8 transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            openPanel === 'filters' ? 'translate-y-0' : 'translate-y-full'
           }`}
         >
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[15px]">{t('store.category')}</h2>
-            <button type="button" onClick={() => setSheetOpen(false)} className="grid h-9 w-9 place-items-center rounded-full bg-mist" aria-label={t('common.close')}>
+            <h2 className="text-[15px]">{t('store.filters')}</h2>
+            <button
+              type="button"
+              onClick={closePanel}
+              className="grid h-9 w-9 place-items-center rounded-full bg-mist"
+              aria-label={t('common.close')}
+            >
               <X size={16} />
             </button>
           </div>
-
-          <p className="label">{t('store.category')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setQuery((q) => ({ ...q, category: cat.id }))}
-                aria-pressed={query.category === cat.id}
-                className="chip h-9 text-[12.5px]"
-              >
-                {cat.id === 'all' ? t('common.all') : cat.id}
-              </button>
-            ))}
-          </div>
-
-          <p className="label mt-5">{t('store.price')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {bands.map((band) => (
-              <button
-                key={band.id}
-                type="button"
-                onClick={() => setQuery((q) => ({ ...q, band: band.id }))}
-                aria-pressed={query.band === band.id}
-                className="chip h-9 text-[12.5px]"
-              >
-                {t(band.key as never)}
-              </button>
-            ))}
-          </div>
-
-          <p className="label mt-5">{t('store.sort')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {([
-              ['new', 'store.sortNew'],
-              ['low', 'store.sortLow'],
-              ['high', 'store.sortHigh'],
-              ['name', 'store.sortName'],
-            ] as const).map(([id, key]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setQuery((q) => ({ ...q, sort: id }))}
-                aria-pressed={query.sort === id}
-                className="chip h-9 text-[12.5px]"
-              >
-                {t(key)}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-6 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setQuery({ search: '', category: 'all', band: 'any', sort: 'new' })}
-              className="btn btn-ghost flex-1"
-            >
-              {t('store.reset')}
-            </button>
-            <button type="button" onClick={() => setSheetOpen(false)} className="btn btn-primary flex-1">
-              {t('store.itemCount', { n: results.length })}
-            </button>
-          </div>
+          {filterPanel}
         </div>
       </div>
     </div>

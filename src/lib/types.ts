@@ -39,6 +39,8 @@ export interface Job {
 
 export type PriceBand = 'under' | 'mid' | 'high' | 'top'
 
+export type StockFilter = 'any' | 'in' | 'low' | 'out'
+
 export interface Product {
   id: string
   name: string
@@ -79,7 +81,9 @@ export interface Pulse {
 
 export interface StoreQuery {
   search: string
-  category: string
+  /** Empty array = every category. */
+  categories: string[]
   band: PriceBand | 'any'
+  stock: StockFilter
   sort: 'new' | 'low' | 'high' | 'name'
 }

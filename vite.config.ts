@@ -17,10 +17,12 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: '0.0.0.0',
     port: 5174,
+    allowedHosts: true,
   },
   preview: {
     host: '0.0.0.0',
     port: 4174,
+    allowedHosts: true,
   },
   build: {
     outDir: 'dist',

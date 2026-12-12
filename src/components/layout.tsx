@@ -7,11 +7,10 @@ export { Section, SectionHead } from './brand'
 
 const navItems = [
   { labelKey: 'nav.home', path: '/' },
+  { labelKey: 'nav.software', path: '/software' },
   { labelKey: 'nav.track', path: '/track' },
   { labelKey: 'nav.store', path: '/store' },
-  { labelKey: 'nav.software', path: '/software' },
   { labelKey: 'nav.repair', path: '/repair' },
-  { labelKey: 'nav.contact', path: '/contact' },
 ] as const
 
 export function Header() {
@@ -91,7 +90,7 @@ export function Header() {
 }
 
 function MobileMenu() {
-  const { menuOpen, setMenuOpen, navigate, route, t, toggleLang, lang } = useApp()
+  const { menuOpen, setMenuOpen, navigate, route, t } = useApp()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -158,28 +157,7 @@ function MobileMenu() {
           })}
         </nav>
 
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <span className="text-[12px] text-muted">{t('lang.switch')}</span>
-          <button
-            type="button"
-            onClick={toggleLang}
-            className="chip"
-            aria-label={t('lang.switch')}
-          >
-            <span className="text-[13px]">{lang === 'en' ? 'සිංහල' : 'English'}</span>
-          </button>
-        </div>
 
-        <div className="mt-5 grid gap-2.5">
-          <a href={waLink(t('cta.button'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp">
-            <WhatsAppIcon size={18} />
-            {t('common.whatsapp')}
-          </a>
-          <a href={`tel:${site.hotline.number}`} className="btn btn-ghost">
-            <Phone size={16} />
-            {site.hotline.display}
-          </a>
-        </div>
       </div>
     </div>
   )
