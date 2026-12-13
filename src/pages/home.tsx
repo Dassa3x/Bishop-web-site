@@ -262,7 +262,7 @@ function HeroPanel() {
         aria-hidden="true"
       >
         <ShieldCheck size={13} className="text-emerald-deep" />
-        <span className="text-[10.5px] text-ink" style={{ fontWeight: 620 }}>{t('software.s2Point1')}</span>
+        <span className="text-[10.5px] text-ink" style={{ fontWeight: 620 }}>{t('software.homeBadge')}</span>
       </div>
     </div>
   )
