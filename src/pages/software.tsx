@@ -1,135 +1,460 @@
-import { ArrowUpRight, Check, Code2, Globe2, Layers, MonitorSmartphone, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  useMotionValue,
+  type MotionValue,
+} from 'framer-motion'
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Check,
+  Globe2,
+  Layers,
+  ShieldCheck,
+  Smartphone,
+  Store,
+} from 'lucide-react'
 import { useApp, useLocalised } from '../lib/store'
+import type { DictKey } from '../lib/i18n'
+import { WhatsAppIcon, waLink } from '../components/brand'
 import { site } from '../lib/i18n'
 import { Reveal, SectionHead } from '../components/layout'
-import { WhatsAppIcon, waLink } from '../components/brand'
 import { WhatsAppBand } from './home'
+import { BishopAssembly } from '../components/ForgeBishopAssembly'
+import ForgeHeroParticles from '../components/ForgeHeroParticles'
+
+/* ------------------------------------------------------------------
+   The Digital Forge — transparent floating plexus bishop.
+   One continuous sequence: hero copy on the left, the single bishop
+   in the right rail (same instance throughout), five scrolling service
+   cards + final contact CTA. 768px+ = two columns; phones stack with a
+   compact sticky artwork above the scrolling content. One 0%→100%
+   scroll-driven assembly, reverse-on-scroll-up, reduced motion =
+   completed state.
+------------------------------------------------------------------ */
+
+interface StageDef {
+  n: number
+  icon: ComponentType<{ size?: number | string; strokeWidth?: number | string }>
+  primary: DictKey
+  phase: DictKey
+  body: DictKey
+  points: DictKey[]
+}
+
+/* Per-stage reveal window (master progress) — each later card fades in
+   in sync with its bishop stage */
+const REVEAL_WINDOWS: [number, number][] = [
+  [0, 0.16],       // POS — intro beat
+  [0.22, 0.36],    // Websites — stem
+  [0.42, 0.56],    // Mobile Apps — collar
+  [0.62, 0.76],    // Maintenance & Support — head
+  [0.82, 0.96],    // Warranty — finial
+]
+
+const STAGE_PRIMARY_KEYS: DictKey[] = [
+  'software.svc1Primary',
+  'software.svc2Primary',
+  'software.svc3Primary',
+  'software.svc4Primary',
+  'software.svc5Primary',
+]
+
+const STAGES: StageDef[] = [
+  {
+    n: 1,
+    icon: Store,
+    primary: 'software.svc1Primary',
+    phase: 'software.stage1Phase',
+    body: 'software.stage1Body',
+    points: ['software.stage1Point1', 'software.stage1Point2', 'software.stage1Point3'],
+  },
+  {
+    n: 2,
+    icon: Globe2,
+    primary: 'software.svc2Primary',
+    phase: 'software.stage2Phase',
+    body: 'software.stage2Body',
+    points: ['software.stage2Point1', 'software.stage2Point2', 'software.stage2Point3'],
+  },
+  {
+    n: 3,
+    icon: Smartphone,
+    primary: 'software.svc3Primary',
+    phase: 'software.stage3Phase',
+    body: 'software.stage3Body',
+    points: ['software.stage3Point1', 'software.stage3Point2', 'software.stage3Point3'],
+  },
+  {
+    n: 4,
+    icon: ShieldCheck,
+    primary: 'software.svc4Primary',
+    phase: 'software.stage4Phase',
+    body: 'software.stage4Body',
+    points: ['software.stage4Point1', 'software.stage4Point2', 'software.stage4Point3'],
+  },
+  {
+    n: 5,
+    icon: BadgeCheck,
+    primary: 'software.svc5Primary',
+    phase: 'software.stage5Phase',
+    body: 'software.stage5Body',
+    points: ['software.stage5Point1', 'software.stage5Point2', 'software.stage5Point3'],
+  },
+]
+
+/* ==================================================================
+   One service card (left column)
+   ================================================================== */
+
+function StageCard({
+  stage,
+  progress,
+  animated,
+  reveal,
+}: {
+  stage: (typeof STAGES)[number]
+  progress: MotionValue<number>
+  animated: boolean
+  reveal: [number, number]
+}) {
+  const { t } = useApp()
+  const Icon = stage.icon
+  const cardRef = useRef<HTMLElement | null>(null)
+  const [active, setActive] = useState(false)
+  const [ra, rb] = reveal
+  const cardOpacity = useTransform(progress, [ra, rb], [0, 1])
+  const cardY = useTransform(progress, [ra, rb], [28, 0])
+
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((e) => setActive(e.isIntersecting)),
+      { rootMargin: '-38% 0px -38% 0px', threshold: 0.01 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <motion.article
+      ref={cardRef as never}
+      id={`forge-stage-${stage.n}`}
+      aria-label={t(stage.primary)}
+      aria-current={active ? 'step' : undefined}
+      style={animated ? { opacity: cardOpacity, y: cardY } : undefined}
+      className={`forge-card${active ? ' is-active' : ''}`}
+    >
+      <span className="forge-card-badge" aria-hidden="true">
+        <span className="forge-card-badge-dot" />
+        {t('software.cardActive')}
+      </span>
+
+      <span className="forge-card-eyebrow">
+        {`${String(stage.n).padStart(2, '0')} • ${t(stage.phase)}`}
+      </span>
+
+      <div className="flex items-center gap-3">
+        <span className="forge-icon" aria-hidden="true">
+          <Icon size={20} strokeWidth={1.9} />
+        </span>
+        <h2 className="forge-card-title">{t(stage.primary)}</h2>
+      </div>
+
+      <p className="forge-card-body">{t(stage.body)}</p>
+
+      <ul className="forge-points">
+        {stage.points.map((key) => (
+          <li key={key}>
+            <span className="forge-point-mark" aria-hidden="true">
+              <Check size={10} strokeWidth={3.4} />
+            </span>
+            {t(key)}
+          </li>
+        ))}
+      </ul>
+
+      {stage.n === 5 && (
+        <p className="forge-warranty">
+          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-deep" aria-hidden="true" />
+          <span>{t('software.warrantyNote')}</span>
+        </p>
+      )}
+    </motion.article>
+  )
+}
+
+/* ==================================================================
+   Contact CTA — the final section of the left column
+   ================================================================== */
+
+function ContactCtaSection() {
+  const { t } = useApp()
+  return (
+    <section id="forge-cta" aria-labelledby="forge-cta-title" className="forge-cta-section">
+      <div className="forge-complete">
+        <Check size={13} strokeWidth={3.4} aria-hidden="true" />
+        {t('software.completionTitle')}
+      </div>
+      <h3 id="forge-cta-title" className="forge-cta-title">
+        {t('software.ctaTitle')}
+      </h3>
+      <p className="forge-cta-body">{t('software.ctaBody')}</p>
+      <div className="forge-cta">
+        <a href={waLink(t('software.ctaWhatsapp'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-lg">
+          <WhatsAppIcon size={18} />
+          {t('software.ctaButton')}
+        </a>
+        <a href="/contact" className="btn btn-primary btn-lg">
+          {t('software.ctaQuote')}
+          <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
+      </div>
+    </section>
+  )
+}
+
+/* ==================================================================
+   Hero — copy only; the bishop lives in the right rail for the whole
+   sequence. The scroll link jumps to the POS Systems card.
+   ================================================================== */
+
+function Hero({ bandRef }: { bandRef: React.RefObject<HTMLDivElement | null> }) {
+  const { t } = useApp()
+  return (
+    <header className="forge-hero" aria-labelledby="forge-hero-title">
+      <div className="forge-hero-copy">
+        <h1 id="forge-hero-title" className="forge-hero-title">
+          {t('software.heroHeading')}
+        </h1>
+        <p className="forge-hero-description">{t('software.heroDescription')}</p>
+      </div>
+
+      {/* particle band — the floating hero particles start here */}
+      <div className="forge-particle-band" ref={bandRef} aria-hidden="true" />
+    </header>
+  )
+}
+
+/* ==================================================================
+   Floating pill — live assembly % under the bishop
+   ================================================================== */
+
+function AssemblyPill({ progress, reduced }: { progress: MotionValue<number>; reduced: boolean }) {
+  const { t } = useApp()
+  const pctText = useTransform(progress, (v) =>
+    reduced ? '100%' : `${Math.round(v * 100)}%`,
+  )
+  const barWidth = useTransform(progress, (v) => `${Math.round(v * 100)}%`)
+  const stageKey = useTransform(progress, (v) =>
+    reduced
+      ? STAGE_PRIMARY_KEYS[4]
+      : STAGE_PRIMARY_KEYS[Math.min(4, Math.max(0, Math.floor(v * 5)))],
+  )
+  const stageLabel = useTransform(stageKey, (key) => t(key as DictKey))
+  return (
+    <div className="forge-pill" aria-live="polite">
+      <span className="forge-pill-dot" aria-hidden="true" />
+      <motion.span className="forge-pill-stage">{stageLabel}</motion.span>
+      <span className="forge-pill-sep" aria-hidden="true">•</span>
+      <motion.span className="forge-pill-pct">{pctText}</motion.span>
+      <span className="forge-pill-bar" aria-hidden="true">
+        <motion.span className="forge-pill-bar-fill" style={{ width: barWidth }} />
+      </span>
+    </div>
+  )
+}
+
+/* ==================================================================
+   Forge grid — left cards, right sticky floating bishop
+   ================================================================== */
+
+function ForgeSequence({ reduced }: { reduced: boolean }) {
+  const { t } = useApp()
+  const sequenceRef = useRef<HTMLDivElement | null>(null)
+  const cardsRef = useRef<HTMLDivElement | null>(null)
+  const bandRef = useRef<HTMLDivElement | null>(null)
+  const particleLayerRef = useRef<SVGSVGElement | null>(null)
+  const particleGroupRef = useRef<SVGGElement | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  const { scrollYProgress } = useScroll({
+    target: sequenceRef,
+    offset: ['start start', 'end 85%'],
+  })
+  const master = useMotionValue(0)
+
+  // One continuous timeline. On first load at the top, the intro plays
+  // automatically (dots travel right, the base assembles, the first card
+  // fades in). As soon as the visitor scrolls, the same value is driven by
+  // scrolling — the bishop continues from wherever the intro left off.
+  useEffect(() => {
+    if (reduced) {
+      master.set(1)
+      return
+    }
+    const INTRO_END = 0.168
+    const DURATION = 2600
+    let cancelled = false
+    let introActive = true
+    let stuck = INTRO_END
+    const startTime = performance.now()
+
+    if (Math.abs(window.scrollY) > 4) {
+      // Loaded mid-page: no intro — snap straight to scroll state.
+      introActive = false
+      stuck = INTRO_END
+      master.set(stuck + (1 - stuck) * scrollYProgress.get())
+    }
+
+    const onScroll = () => {
+      if (introActive) {
+        introActive = false
+        stuck = master.get()
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+
+    let raf = 0
+    let lastTime: number | null = null
+    const frame = (now: number) => {
+      if (cancelled) return
+      if (introActive) {
+        const t = Math.min(1, (now - startTime) / DURATION)
+        const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
+        master.set(INTRO_END * eased)
+        if (t >= 1) {
+          introActive = false
+          stuck = INTRO_END
+        }
+      } else {
+        const dt = lastTime === null ? 16 : Math.min(64, now - lastTime)
+        const sp = scrollYProgress.get()
+        const base = stuck
+        const target = base + (1 - base) * sp
+        const cur = master.get()
+        const ratio = Math.min(1, Math.max(0, dt / 16.7))
+        const factor = 1 - Math.pow(1 - 0.16, ratio)
+        master.set(Math.abs(target - cur) < 0.0005 ? target : cur + (target - cur) * factor)
+      }
+      lastTime = now
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [reduced, master, scrollYProgress])
+
+  return (
+    <div ref={sequenceRef} className="forge-sequence" aria-label={t('software.heroServices')}>
+      <Hero bandRef={bandRef} />
+
+      {/* particle layer — hero particles ride this layer into the rail */}
+      <svg ref={particleLayerRef} className="forge-particle-layer" aria-hidden="true">
+        <g ref={particleGroupRef} />
+      </svg>
+      <ForgeHeroParticles
+        containerRef={sequenceRef}
+        bandRef={bandRef}
+        canvasRef={canvasRef}
+        layerRef={particleLayerRef}
+        groupRef={particleGroupRef}
+        progress={master}
+        reduced={reduced}
+      />
+
+      <div className="forge-body">
+        {/* left column — 5 scrolling service cards + final contact CTA */}
+        <div ref={cardsRef} className="forge-cards">
+          {STAGES.map((stage, i) => (
+            <StageCard
+              key={stage.n}
+              stage={stage}
+              progress={master}
+              animated={!reduced}
+              reveal={REVEAL_WINDOWS[i] ?? [0, 0.16]}
+            />
+          ))}
+          <ContactCtaSection />
+        </div>
+
+        {/* right rail — background-free floating bishop + live pill */}
+        <div className="forge-rail">
+          <div className="forge-rail-inner">
+            <div className="forge-artwork">
+              <div className="forge-ambient" aria-hidden="true" />
+              <span className="forge-tick forge-tick-tl" aria-hidden="true">+</span>
+              <span className="forge-tick forge-tick-tr" aria-hidden="true">+</span>
+              <span className="forge-tick forge-tick-bl" aria-hidden="true">+</span>
+              <span className="forge-tick forge-tick-br" aria-hidden="true">+</span>
+              <BishopAssembly progress={master} ariaLabel={t('software.figureLabel')} canvasRef={canvasRef} />
+            </div>
+            <AssemblyPill progress={master} reduced={reduced} />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ==================================================================
+   Page
+   ================================================================== */
 
 export default function SoftwarePage() {
-  const { t, projects, navigate } = useApp()
-  const pick = useLocalised()
-
-  const services = [
-    {
-      icon: Globe2,
-      title: t('software.s1Title'),
-      body: t('software.s1Body'),
-      points: [t('software.s1Point1'), t('software.s1Point2'), t('software.s1Point3')],
-    },
-    {
-      icon: MonitorSmartphone,
-      title: t('software.s2Title'),
-      body: t('software.s2Body'),
-      points: [t('software.s2Point1'), t('software.s2Point2'), t('software.s2Point3')],
-    },
-    {
-      icon: Code2,
-      title: t('software.s3Title'),
-      body: t('software.s3Body'),
-      points: [t('software.s3Point1'), t('software.s3Point2'), t('software.s3Point3')],
-    },
-  ]
+  const reduced = useReducedMotion()
 
   return (
     <div className="page-enter">
-      {/* hero */}
-      <section className="relative overflow-hidden bg-ink text-white">
-        <div className="pointer-events-none absolute inset-0 circuit-light opacity-[0.35]" aria-hidden="true" />
-        <div
-          className="pointer-events-none absolute -right-20 top-0 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,.24),transparent_62%)] blur-2xl"
-          aria-hidden="true"
-        />
-        <div className="wrap relative pb-12 pt-11 sm:pb-20 sm:pt-16">
-          <div className="grid grid-cols-1 items-center gap-9 lg:grid-cols-[1.15fr_.85fr]">
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1.5 text-[10.5px] uppercase tracking-[0.16em] text-emerald-bright" style={{ fontWeight: 650 }}>
-                <Sparkles size={12} />
-                {t('nav.software')}
-              </span>
-              <h1 className="mt-4 max-w-[560px] text-[32px] leading-[1.06] sm:text-[46px]">{t('software.pageTitle')}</h1>
-              <p className="mt-4 max-w-[520px] text-[14px] leading-[1.7] text-white/60 sm:text-[15.5px]">{t('software.pageLead')}</p>
-              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-                <a href={waLink(t('software.ctaButton'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-lg">
-                  <WhatsAppIcon size={18} />
-                  {t('software.ctaButton')}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => navigate('/track')}
-                  className="btn btn-lg border-white/15 bg-white/[0.07] text-white hover:bg-white/[0.12]"
-                >
-                  <Layers size={17} />
-                  {t('nav.track')}
-                </button>
-              </div>
-            </div>
+      <ForgeSequence reduced={!!reduced} />
 
-            {/* code-ish visual */}
-            <div className="relative hidden lg:block">
-              <div className="rounded-[20px] border border-white/10 bg-[#0b1513]/80 p-4 shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)] backdrop-blur">
-                <div className="mb-3 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-white/15" />
-                  <span className="h-2 w-2 rounded-full bg-white/15" />
-                  <span className="h-2 w-2 rounded-full bg-emerald-bright/60" />
-                  <span className="ml-2 font-mono text-[10px] text-white/25">track.tsx</span>
-                </div>
-                <pre className="overflow-hidden font-mono text-[11px] leading-[1.85] text-white/45">
-{`export const milestone = {
-  step: "Parts replaced",
-  done: `}<span className="text-emerald-bright">true</span>{`,
-  pushedBy: "workshop",
+      <TrackAndPortfolio />
+    </div>
+  )
 }
 
-`}<span className="text-white/20">{'// customers see it instantly'}</span>{`
-await push(job, {
-  status: `}<span className="text-emerald-bright">"in_progress"</span>{`,
-})`}
-                </pre>
-              </div>
-              <div className="absolute -bottom-5 -left-5 flex items-center gap-2 rounded-full border border-white/12 bg-[#0d1a17] px-3.5 py-2 shadow-lg">
-                <span className="text-[10.5px] text-white/70" style={{ fontWeight: 600 }}>{t('pulse.updated')}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+/* ==================================================================
+   Track + portfolio + CTA band (unchanged content)
+   ================================================================== */
 
-      {/* services */}
-      <section className="bg-white py-14 sm:py-20">
-        <div className="wrap">
-          <SectionHead eyebrow={t('footer.services')} title={t('software.serviceTitle')} align="center" />
-          <div className="grid gap-3.5 md:grid-cols-3">
-            {services.map((service, i) => (
-              <Reveal key={service.title} delay={i * 90}>
-                <div className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-line bg-white p-5 transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#cfe0da] hover:shadow-[0_28px_60px_-38px_rgba(19,34,31,.7)] sm:p-6">
-                  <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-mint opacity-0 blur-xl transition-opacity duration-500 group-hover:opacity-100" aria-hidden="true" />
-                  <span className="relative grid h-12 w-12 place-items-center rounded-[14px] bg-ink text-white shadow-[0_12px_24px_-14px_rgba(19,34,31,.9)]">
-                    <service.icon size={21} strokeWidth={1.9} />
-                  </span>
-                  <h3 className="relative mt-4 text-[18px]">{service.title}</h3>
-                  <p className="relative mt-2 text-[13px] leading-relaxed text-slate-body">{service.body}</p>
-                  <ul className="relative mt-4 space-y-1.5 border-t border-line/70 pt-3.5">
-                    {service.points.map((point) => (
-                      <li key={point} className="flex items-center gap-2 text-[12px] text-slate-body">
-                        <span className="grid h-4 w-4 place-items-center rounded-full bg-mint text-emerald-deep">
-                          <Check size={10} strokeWidth={3.4} />
-                        </span>
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </Reveal>
-            ))}
+function TrackAndPortfolio() {
+  const { t, projects, navigate } = useApp()
+  const pick = useLocalised()
+  return (
+    <>
+      <div className="wrap relative">
+        <div className="track-banner">
+          <span className="track-banner-icon" aria-hidden="true">
+            <Layers size={19} strokeWidth={1.9} />
+          </span>
+          <div className="track-banner-copy">
+            <h3>{t('software.trackBannerTitle')}</h3>
+            <p>{t('software.trackBannerBody')}</p>
           </div>
+          <button type="button" onClick={() => navigate('/track')} className="btn btn-ghost btn-sm">
+            {t('software.trackCta')}
+            <ArrowUpRight size={15} />
+          </button>
         </div>
-      </section>
+      </div>
 
-      {/* portfolio */}
+      {/* ---------------- portfolio (kept for #work deep-link) ---------------- */}
       <section id="work" className="relative scroll-mt-20 overflow-hidden bg-mist py-14 sm:py-20">
         <div className="pointer-events-none absolute inset-0 circuit opacity-50" aria-hidden="true" />
         <div className="wrap relative">
-          <SectionHead eyebrow={t('work.view')} title={t('software.portfolioTitle')} lead={t('software.portfolioLead')} />
+          <SectionHead
+            eyebrow={t('work.view')}
+            title={t('software.portfolioTitle')}
+            lead={t('software.portfolioLead')}
+          />
           <div className="grid gap-3.5 sm:grid-cols-2">
             {projects.map((project, i) => (
               <Reveal key={project.id} delay={i * 80}>
@@ -148,14 +473,20 @@ await push(job, {
                     </span>
                   </div>
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
-                    <p className="text-[10.5px] uppercase tracking-[0.12em] text-muted" style={{ fontWeight: 650 }}>{project.client}</p>
+                    <p className="text-[10.5px] uppercase tracking-[0.12em] text-muted" style={{ fontWeight: 650 }}>
+                      {project.client}
+                    </p>
                     <p className="mt-2 flex-1 text-[13px] leading-relaxed text-slate-body">
                       {pick(project.summary, project.summary_si)}
                     </p>
                     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-1.5">
                         {project.tags.map((tag) => (
-                          <span key={tag} className="rounded-full bg-mist px-2 py-0.5 text-[9.5px] text-slate-body" style={{ fontWeight: 600 }}>
+                          <span
+                            key={tag}
+                            className="rounded-full bg-mist px-2 py-0.5 text-[9.5px] text-slate-body"
+                            style={{ fontWeight: 600 }}
+                          >
                             {tag}
                           </span>
                         ))}
@@ -172,14 +503,18 @@ await push(job, {
           </div>
 
           <Reveal>
-            <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[#cbe8db] bg-[linear-gradient(120deg,#f1fbf6,#ffffff)] p-5 sm:flex-row sm:items-center">
+            <div className="stack-band">
               <div>
-                <p className="text-[13px] text-ink" style={{ fontWeight: 650 }}>{t('software.stackTitle')}</p>
-                <p className="mt-1 text-[12.5px] text-slate-body">{t('software.stackBody')}</p>
+                <p className="stack-title">{t('software.stackTitle')}</p>
+                <p className="stack-body">{t('software.stackBody')}</p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {['React', 'TypeScript', 'Supabase', 'Cloudflare', 'Node'].map((tech) => (
-                  <span key={tech} className="rounded-full border border-line bg-white px-2.5 py-1 text-[10.5px] text-slate-body" style={{ fontWeight: 600 }}>
+                  <span
+                    key={tech}
+                    className="rounded-full border border-line bg-white px-2.5 py-1 text-[10.5px] text-slate-body"
+                    style={{ fontWeight: 600 }}
+                  >
                     {tech}
                   </span>
                 ))}
@@ -192,9 +527,13 @@ await push(job, {
       <WhatsAppBand />
       <div className="border-t border-line bg-mist/60">
         <div className="wrap py-4 text-center text-[11.5px] text-slate-body">
-          <a href={`tel:${site.hotline.number}`} className="hover:text-ink hover:underline">{site.hotline.display}</a> · {site.email}
+          <a href={`tel:${site.hotline.number}`} className="hover:text-ink hover:underline">
+            {site.hotline.display}
+          </a>
+          {' · '}
+          {site.email}
         </div>
       </div>
-    </div>
+    </>
   )
 }

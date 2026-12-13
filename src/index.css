@@ -61,7 +61,10 @@
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* overflow-x: hidden on an ancestor disables position: sticky; clip prevents
+       horizontal scroll without making body a scroll container. */
     overflow-x: hidden;
+    overflow-x: clip;
   }
 
   html[lang="si"] body {
@@ -458,4 +461,547 @@
   .arrow-nudge { transition: none; }
   .group:hover .arrow-nudge,
   .group:focus-visible .arrow-nudge { transform: none; }
+}
+
+/* --- track banner + stack band (below the forge) --- */
+.track-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 2rem;
+  padding: 1rem 1.2rem;
+  border-radius: 18px;
+  border: 1px solid var(--color-line);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+.track-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: var(--color-ink);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.track-banner-copy { flex: 1; min-width: 0; }
+.track-banner-copy h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  letter-spacing: -0.02em;
+  font-weight: 640;
+}
+.track-banner-copy p {
+  margin: 0.2rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--color-slate-body);
+}
+.stack-band {
+  margin-top: 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  border: 1px solid #cbe8db;
+  background: linear-gradient(120deg, #f1fbf6, #ffffff);
+  border-radius: 20px;
+  padding: 1.1rem 1.3rem;
+}
+.stack-title { margin: 0; font-size: 0.86rem; font-weight: 650; }
+.stack-body { margin: 0.25rem 0 0; font-size: 0.76rem; color: var(--color-slate-body); }
+/* ---------------- Digital Forge — one continuous scroll sequence ----------------
+   Hero copy on the left (desktop), the single bishop in the right rail.
+   Phones: heading, description, compact artwork, scroll link, then the
+   scrolling service cards with the same pinned artwork above them.
+   One 0→100% scroll-driven assembly; reverses on scroll-up; reduced motion
+   shows the completed state. */
+
+/* ------------------------------------------------------------------
+   Hero — left-aligned copy; the bishop stays in the right rail for the
+   whole sequence (same instance, one timeline, never remounted).
+   ------------------------------------------------------------------ */
+.forge-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(0.85rem, 2.2svh, 1.5rem);
+  padding-bottom: clamp(0.75rem, 2.2svh, 1.35rem);
+}
+.forge-hero-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 42rem;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.forge-hero-title {
+  margin: 0;
+  font-size: clamp(2.15rem, 5.2vw, 3.45rem);
+  line-height: 1.07;
+  letter-spacing: -0.033em;
+  font-weight: 680;
+  color: var(--color-ink);
+  text-align: center;
+}
+html[lang="si"] .forge-hero-title {
+  line-height: 1.32;
+  letter-spacing: 0;
+  font-weight: 630;
+}
+.forge-hero-description {
+  margin: 0.9rem 0 0;
+  max-width: 34rem;
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.66;
+  color: var(--color-slate-body);
+}
+html[lang="si"] .forge-hero-description {
+  font-size: 0.97rem;
+  line-height: 1.85;
+}
+
+@media (max-width: 767px) {
+  .forge-hero-title { font-size: clamp(1.72rem, 7.2vw, 2.1rem); }
+  .forge-hero-description { font-size: 0.95rem; line-height: 1.62; margin-top: 0.55rem; }
+}
+
+/* --- hero particle band — the floating dots start here --- */
+.forge-particle-band {
+  position: relative;
+  z-index: 0;
+  flex: 0 0 auto;
+  min-height: clamp(3rem, 7svh, 5rem);
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+/* --- particle layer — full-sequence SVG overlay; pointer-events none --- */
+.forge-particle-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  display: block;
+}
+
+/* --- one continuous sequence: hero on top, then the two-column body
+       (left cards / right sticky rail, same instance throughout) --- */
+.forge-sequence {
+  position: relative;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 0 18px clamp(3rem, 7vw, 4.75rem);
+  display: flex;
+  flex-direction: column;
+}
+.forge-body {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.55rem, 1.8vw, 1rem);
+  position: relative;
+  z-index: 1;
+}
+@media (min-width: 768px) {
+  .forge-sequence {
+    padding-inline: 32px;
+  }
+  .forge-body {
+    display: grid;
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+    gap: clamp(1rem, 2.5vw, 2.25rem) clamp(1.5rem, 3vw, 2.75rem);
+  }
+}
+
+/* --- left column: service cards + final contact CTA --- */
+.forge-cards {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.5rem, 3vw, 2.2rem);
+  order: 2;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .forge-cards { gap: clamp(1.5rem, 2.6vw, 2rem); order: 1; }
+}
+
+.forge-card {
+  position: relative;
+  border: 1.5px solid var(--color-line);
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 1.3rem 1.35rem 1.35rem;
+  box-shadow: var(--shadow-card);
+  scroll-margin-top: 84px;
+  transition: border-color 0.35s var(--ease-out-quint), box-shadow 0.35s ease, transform 0.35s ease;
+}
+.forge-card.is-active {
+  border-color: rgba(16, 185, 129, 0.6);
+  box-shadow:
+    0 0 0 4px rgba(16, 185, 129, 0.10),
+    0 18px 42px -18px rgba(5, 150, 105, 0.38);
+}
+@media (max-width: 767px) {
+  .forge-card { scroll-margin-top: 19rem; }
+}
+@media (min-width: 640px) {
+  .forge-card { padding: 1.45rem 1.6rem 1.55rem; }
+}
+@media (min-width: 1024px) {
+  .forge-card { padding: 1.55rem 1.7rem 1.65rem; border-radius: 26px; }
+}
+
+.forge-card-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.85rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  background: var(--color-mint);
+  border: 1px solid #cdeed9;
+  color: var(--color-emerald-deep);
+  font-size: 0.58rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: calc(100% - 4.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* subtle active indicator badge — top right, softly pulsing dot */
+.forge-card-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--color-emerald-deep);
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 800;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+}
+.forge-card.is-active .forge-card-badge { opacity: 1; transform: none; }
+.forge-card-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-emerald-bright);
+  box-shadow: 0 0 7px rgba(16, 185, 129, 0.95);
+  animation: forge-pill-pulse 1.6s ease-in-out infinite;
+}
+
+.forge-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 14px;
+  background: var(--color-ink);
+  color: #ffffff;
+  box-shadow: 0 12px 24px -14px rgba(19, 34, 31, 0.85);
+  flex-shrink: 0;
+}
+.forge-card-title {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.14;
+  letter-spacing: -0.024em;
+  font-weight: 660;
+  color: var(--color-ink);
+}
+@media (min-width: 1024px) {
+  .forge-card-title { font-size: 1.62rem; }
+  .forge-icon { width: 3rem; height: 3rem; border-radius: 16px; }
+}
+.forge-card-body {
+  margin: 0.72rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.64;
+  color: var(--color-slate-body);
+}
+.forge-points {
+  margin: 0.9rem 0 0;
+  padding: 0.8rem 0 0;
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  list-style: none;
+  padding-left: 0;
+  font-size: 0.8rem;
+  color: var(--color-slate-body);
+}
+.forge-points li { display: flex; align-items: center; gap: 0.5rem; }
+.forge-point-mark {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: var(--color-mint);
+  color: var(--color-emerald-deep);
+  flex-shrink: 0;
+}
+.forge-warranty {
+  display: flex;
+  gap: 0.55rem;
+  margin: 0.9rem 0 0;
+  padding: 0.78rem 0.9rem;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #f1fbf6, #ffffff);
+  border: 1px solid #cbe8db;
+  font-size: 0.82rem;
+  line-height: 1.58;
+  color: var(--color-ink);
+  font-weight: 560;
+}
+.forge-cta-section {
+  position: relative;
+  border: 1px solid #cfe9dc;
+  border-radius: 24px;
+  background: #f4faf6;
+  padding: 1.5rem 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+.forge-cta-title {
+  margin: 0.35rem 0 0;
+  font-size: 1.28rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 660;
+}
+.forge-cta-body {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--color-slate-body);
+}
+.forge-cta {
+  margin-top: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+@media (min-width: 560px) {
+  .forge-cta { flex-direction: row; }
+  .forge-cta > a { flex: 1 1 0; justify-content: center; }
+}
+.forge-complete {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 14px;
+  border: 1px solid #a5f3d0;
+  background: linear-gradient(120deg, #d1fae5, #ecfeff);
+  padding: 0.72rem 0.95rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--color-emerald-deep);
+  justify-content: center;
+}
+
+/* --- right rail: floating bishop ---
+   Phones (<768px): one compact sticky rail above the scrolling cards —
+   sticky on the rail itself, constrained by the full grid.
+   Desktop (>=768px): rail stretches over the full grid height; the inner
+   wrapper sticks so the artwork stays below the header and releases once
+   the grid ends. */
+.forge-rail {
+  position: sticky;
+  top: 4.75rem;
+  z-index: 30;
+  order: 1;
+  pointer-events: none;
+  min-width: 0;
+}
+.forge-rail-inner {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+/* --- artwork perimeter: faint ambient glow + blueprint crosshair ticks ---
+   Kept 100% background-free: transparent svg over the page background --- */
+.forge-artwork {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+.forge-ambient {
+  position: absolute;
+  inset: 3% 6%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 58% 62% at 50% 50%,
+    rgba(16, 185, 129, 0.15),
+    rgba(16, 185, 129, 0.06) 48%,
+    transparent 74%
+  );
+}
+.forge-tick {
+  position: absolute;
+  z-index: 1;
+  font-size: 0.8rem;
+  line-height: 1;
+  font-weight: 600;
+  color: rgba(5, 150, 105, 0.6);
+  user-select: none;
+  pointer-events: none;
+}
+.forge-tick-tl { top: 1.5%; left: 7%; }
+.forge-tick-tr { top: 1.5%; right: 7%; }
+.forge-tick-bl { bottom: 1.5%; left: 7%; }
+.forge-tick-br { bottom: 1.5%; right: 7%; }
+@media (min-width: 768px) {
+  .forge-rail {
+    position: relative;
+    top: auto;
+    align-self: stretch;
+    z-index: auto;
+    order: 2;
+  }
+  .forge-rail-inner {
+    position: sticky;
+    top: 5.5rem;
+    max-height: calc(100vh - 6.4rem);
+    justify-items: center;
+  }
+}
+
+.forge-figure {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: 260px;
+  margin: 0 auto;
+  overflow: visible;
+  background: transparent;
+  /* GPU layer promotion — composited independently of page scrolling */
+  will-change: transform;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+}
+@media (min-width: 768px) {
+  .forge-figure {
+    width: 100%;
+    max-width: 460px;
+    height: 520px;
+  }
+}
+
+/* --- live pill — active stage + thin progress fill --- */
+.forge-pill {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.34rem 0.75rem 0.44rem;
+  border-radius: 999px;
+  border: 1px solid #cbe8db;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(6px);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-emerald-deep);
+  box-shadow: 0 8px 20px -12px rgba(16, 185, 129, 0.55);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .forge-pill {
+    gap: 0.5rem;
+    padding: 0.42rem 0.95rem 0.5rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+  }
+}
+.forge-pill-stage { font-weight: 800; color: var(--color-ink); }
+.forge-pill-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(16, 185, 129, 0.15);
+}
+.forge-pill-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #047857, #10b981);
+  border-radius: 0 3px 3px 0;
+}
+.forge-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-emerald-bright);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+  animation: forge-pill-pulse 1.6s ease-in-out infinite;
+}
+@keyframes forge-pill-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.78); }
+}
+.forge-pill-sep { color: var(--color-muted); }
+.forge-pill-pct { color: var(--color-emerald-deep); font-weight: 780; }
+
+/* --- ambient drifting particles (SVG) --- */
+@keyframes forge-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.3; }
+  50% { transform: translate3d(var(--drift-x, 8px), var(--drift-y, -12px), 0); opacity: 0.85; }
+}
+.forge-drift { animation: forge-drift 6s ease-in-out infinite; }
+
+/* --- reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  .forge-pill-dot { animation: none !important; }
+  .forge-drift { animation: none !important; opacity: 0; }
+}
+
+/* ---------------- short viewports: compact hero ---------------- */
+@media (max-height: 660px) and (min-width: 768px) {
+  .forge-hero-title { font-size: clamp(1.7rem, 3vw, 2.4rem); }
+  .forge-hero-description { margin-top: 0.45rem; font-size: 0.9rem; }
+  .forge-figure { width: 100%; max-width: min(460px, calc((100vh - 10rem) * 0.75)); height: min(520px, calc(100vh - 10rem)); }
 }

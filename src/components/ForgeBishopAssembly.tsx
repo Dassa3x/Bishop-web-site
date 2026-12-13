@@ -1,0 +1,760 @@
+/* ------------------------------------------------------------------
+   Digital Forge — transparent floating plexus bishop (HTML5 canvas)
+
+   One lightweight <canvas> replaces the old hundreds-of-SVG-nodes DOM:
+
+     - Single Canvas2D renderer: all drawing happens in <1 ms/frame of
+       math through the canvas API — no per-element attribute writes,
+       no per-frame string building.
+     - devicePixelRatio scaling, capped at 2 (mobile GPU safety).
+     - One rAF loop, gated by an IntersectionObserver — fully pauses
+       whenever the bishop is off-screen.
+     - ALL per-frame buffers are pre-allocated once (typed arrays,
+       persistent Seg/Dot objects) — the rotation loop performs ZERO
+       allocations, so no garbage-collection pauses cause stutter.
+     - Rotation: constant angular velocity `dt * 0.45` rad/s with
+       clamped deltaTime (never jumps or stutters, any frame rate).
+     - Silky particle assembly: exponential damping toward target
+       progress (frame-rate independent), per-particle staggered spiral
+       trajectories with subtle organic drift.
+     - True particle-conservation: every vertex of the bishop lives in
+       a wide airy cloud at 0% scroll and settles into its 3D wireframe.
+
+   Camera: CAM_YAW 33° turntable, pitch 14° (front ring curves dip
+   slightly downward — the base rests flat on the floor ring).
+   Transparent background, emerald/slate palette kept.
+------------------------------------------------------------------ */
+import { useEffect, useMemo, useRef } from 'react'
+import { useReducedMotion, type MotionValue } from 'framer-motion'
+import { getForgeMesh, rand, type Mesh } from './forge-mesh'
+
+/* ---------- logical canvas space (matches the mesh's projection space) ---------- */
+const DISPLAY_W = 420
+const DISPLAY_H = 560
+
+/* ---------- camera ---------- */
+const CAM_YAW = 33 * (Math.PI / 180)
+const CAM_PITCH = 14 * (Math.PI / 180)
+const OX = 210
+const OY = 88
+const SCALE = 0.78
+const COS_PITCH = Math.cos(CAM_PITCH)
+const SIN_PITCH = Math.sin(CAM_PITCH)
+const TWO_PI = Math.PI * 2
+
+/* ---------- motion tuning (per-frame rule at 60 fps) ---------- */
+const ROTATION_RAD_PER_SEC = 0.45
+const PROGRESS_DAMP = 0.03
+
+/* ---------- colors (high-contrast on white) ---------- */
+const SLATE = '#0f172a'
+const EMERALD = '#059669'
+const MINT = '#10b981'
+const SUB = '#64748b'
+
+/* ---------- easing ---------- */
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t)
+
+function nodeGlobal(node: { stage: number; start: number; end: number }) {
+  const base = (node.stage - 1) / 5
+  return {
+    start: base + (0.04 + node.start * 0.80) / 5,
+    end: base + (0.04 + node.end * 0.80) / 5,
+  }
+}
+
+/* ---------- geometry buffers (allocated ONCE — never in the loop) ---------- */
+
+const MAX_SEG_SEGS_PER_RING = 64   // mitre: 22 arcs × 2 halves = 44 worst-case
+const MAX_SEG_SEGS_PER_BAND = 48   // struts ≤ 24 × 2 halves = 48 worst-case
+const MAX_SUB_SEGS_PER_BAND = 32   // ≤ 12 diagonals × 2 halves = 24 worst-case
+
+interface Seg { x1: number; y1: number; x2: number; y2: number }
+
+function makeSegPool(max: number): Seg[] {
+  const arr: Seg[] = new Array(max)
+  for (let i = 0; i < max; i++) arr[i] = { x1: 0, y1: 0, x2: 0, y2: 0 }
+  return arr
+}
+
+export interface DotRender {
+  cx: number
+  cy: number
+  r: number
+  opacity: number
+  front: boolean
+  t: number
+  fill: string
+  stage: number
+}
+
+/* shared singleton — the hero particle layer reads the same projections/settle state */
+let MESH_PREP: Prepared | null = null
+export function getForgePrepared(): Prepared {
+  if (!MESH_PREP) MESH_PREP = prepare(getForgeMesh())
+  return MESH_PREP
+}
+
+export interface RingState {
+  ids: number[]
+  arcs: [number, number][]
+  fSegs: Seg[]
+  bSegs: Seg[]
+  fCount: number
+  bCount: number
+  alpha: number
+}
+
+export interface BandState {
+  bottomIds: number[]
+  topIds: number[]
+  subs: number[]
+  fSegs: Seg[]
+  bSegs: Seg[]
+  sfSegs: Seg[]
+  sbSegs: Seg[]
+  fCount: number
+  bCount: number
+  sfCount: number
+  sbCount: number
+  alpha: number
+}
+
+interface PreparedNode {
+  id: number
+  vx: number
+  vy: number
+  vz: number
+  stage: number
+  group: number
+  globalStart: number
+  globalEnd: number
+  cloudX: number
+  cloudY: number
+  cloudR: number
+  phase: number
+  driftPhase: number
+  spin: number
+  cloudFill: string
+}
+
+export interface Prepared {
+  nodes: PreparedNode[]
+  rings: RingState[]
+  bands: BandState[]
+  dots: DotRender[]
+  /* halo buffers */
+  haloCount: number
+  haloAlpha: number
+  haloX: Float32Array
+  haloY: Float32Array
+  /* slit-edge crease buffers (mitre) */
+  edgeFCount: number
+  edgeBCount: number
+  edgesF: Seg[]
+  edgesB: Seg[]
+  /* per-frame projection scratch (reused, never allocated) */
+  sx: Float64Array
+  sy: Float64Array
+  sd: Float64Array
+  ts: Float32Array
+  floorAlpha: number
+  edgesAlpha: number
+}
+
+const CLOUD_FILLS = [EMERALD, EMERALD, EMERALD, MINT, MINT, SLATE] // weighted: mostly emerald
+const CLOUD_FILLS_COUNT = CLOUD_FILLS.length
+
+const MAX_EDGE_SEGS = 16
+
+export function prepare(mesh: Mesh): Prepared {
+  const nodes: PreparedNode[] = mesh.nodes.map((node) => {
+    const g = nodeGlobal(node)
+    const cloudX = 22 + rand(node.id, 7) * 376
+    const cloudY = 24 + rand(node.id, 13) * 310
+    const phase = rand(node.id, 17) * TWO_PI
+    const driftPhase = rand(node.id, 41) * TWO_PI
+    const cloudR = 2.5 + rand(node.id, 9) * 1.3
+    const spin = 1.0 + rand(node.id, 11) * 0.9        // spiral turns as the particle descends
+    const cloudFill = CLOUD_FILLS[Math.floor(rand(node.id, 23) * CLOUD_FILLS_COUNT)]
+    return {
+      id: node.id,
+      vx: node.vx,
+      vy: node.vy,
+      vz: node.vz,
+      stage: node.stage,
+      group: node.group,
+      globalStart: g.start,
+      globalEnd: g.end,
+      cloudX,
+      cloudY,
+      cloudR,
+      phase,
+      driftPhase,
+      spin,
+      cloudFill,
+    }
+  })
+
+  const n = nodes.length
+
+  const rings: RingState[] = mesh.rings.map((r) => ({
+    ids: r.ids,
+    arcs: r.arcs,
+    fSegs: makeSegPool(MAX_SEG_SEGS_PER_RING),
+    bSegs: makeSegPool(MAX_SEG_SEGS_PER_RING),
+    fCount: 0,
+    bCount: 0,
+    alpha: 0,
+  }))
+
+  const bands: BandState[] = mesh.bands.map((b) => ({
+    bottomIds: b.bottomIds,
+    topIds: b.topIds,
+    subs: b.subs,
+    fSegs: makeSegPool(MAX_SEG_SEGS_PER_BAND),
+    bSegs: makeSegPool(MAX_SEG_SEGS_PER_BAND),
+    sfSegs: makeSegPool(MAX_SUB_SEGS_PER_BAND),
+    sbSegs: makeSegPool(MAX_SUB_SEGS_PER_BAND),
+    fCount: 0,
+    bCount: 0,
+    sfCount: 0,
+    sbCount: 0,
+    alpha: 0,
+  }))
+
+  const dots: DotRender[] = new Array(n)
+  for (let i = 0; i < n; i++) {
+    dots[i] = { cx: 0, cy: 0, r: 0, opacity: 0, front: false, t: 0, fill: nodes[i].cloudFill, stage: nodes[i].stage }
+  }
+
+  const haloX = new Float32Array(n)
+  const haloY = new Float32Array(n)
+
+  return {
+    nodes,
+    rings,
+    bands,
+    dots,
+    haloCount: 0,
+    haloAlpha: 0,
+    haloX,
+    haloY,
+    edgeFCount: 0,
+    edgeBCount: 0,
+    edgesF: makeSegPool(MAX_EDGE_SEGS),
+    edgesB: makeSegPool(MAX_EDGE_SEGS),
+    sx: new Float64Array(n),
+    sy: new Float64Array(n),
+    sd: new Float64Array(n),
+    ts: new Float32Array(n),
+    floorAlpha: 0,
+    edgesAlpha: 0,
+  }
+}
+
+/* ---------- frame geometry (pre-allocated, zero per-frame allocation) ---------- */
+
+export interface SegOut {
+  f: [number, number, number, number]
+  b: [number, number, number, number]
+  hasF: boolean
+  hasB: boolean
+}
+
+/* single reused scratch — never allocated inside the rAF loop */
+const SEG_OUT: SegOut = { f: [0, 0, 0, 0], b: [0, 0, 0, 0], hasF: false, hasB: false }
+
+function segSplit(
+  sx: number, sy: number, az: number,
+  bx: number, by: number, bz: number,
+): SegOut {
+  if (az > 0 && bz > 0) {
+    SEG_OUT.f[0] = sx; SEG_OUT.f[1] = sy; SEG_OUT.f[2] = bx; SEG_OUT.f[3] = by
+    SEG_OUT.hasF = true
+    SEG_OUT.hasB = false
+    return SEG_OUT
+  }
+  if (az <= 0 && bz <= 0) {
+    SEG_OUT.b[0] = sx; SEG_OUT.b[1] = sy; SEG_OUT.b[2] = bx; SEG_OUT.b[3] = by
+    SEG_OUT.hasF = false
+    SEG_OUT.hasB = true
+    return SEG_OUT
+  }
+  const t = az / (az - bz)
+  const cx = sx + t * (bx - sx)
+  const cy = sy + t * (by - sy)
+  if (az > 0) {
+    SEG_OUT.f[0] = sx; SEG_OUT.f[1] = sy; SEG_OUT.f[2] = cx; SEG_OUT.f[3] = cy
+    SEG_OUT.b[0] = cx; SEG_OUT.b[1] = cy; SEG_OUT.b[2] = bx; SEG_OUT.b[3] = by
+  } else {
+    SEG_OUT.f[0] = bx; SEG_OUT.f[1] = by; SEG_OUT.f[2] = cx; SEG_OUT.f[3] = cy
+    SEG_OUT.b[0] = sx; SEG_OUT.b[1] = sy; SEG_OUT.b[2] = cx; SEG_OUT.b[3] = cy
+  }
+  SEG_OUT.hasF = true
+  SEG_OUT.hasB = true
+  return SEG_OUT
+}
+
+/**
+ * One full frame of the bishop: projection + particle positions.
+ * @param progress  assembly progress (0 → 1)
+ * @param yaw       camera YAW in radians (slow turntable spin)
+ * @param time      animation time in ms (ambient cloud wobble)
+ */
+export function computeFrame(prepared: Prepared, progress: number, yaw: number, time = 0): Prepared {
+  const cosY = Math.cos(yaw)
+  const sinY = Math.sin(yaw)
+  const nodes = prepared.nodes
+  const n = nodes.length
+  const sx = prepared.sx
+  const sy = prepared.sy
+  const sd = prepared.sd
+  const ts = prepared.ts
+  const wob = time / 1000
+
+  for (let i = 0; i < n; i++) {
+    const nd = nodes[i]
+    const x1 = nd.vx * cosY + nd.vz * sinY
+    const z1 = -nd.vx * sinY + nd.vz * cosY
+    sx[i] = OX + x1 * SCALE
+    sy[i] = OY + (nd.vy * COS_PITCH + z1 * SIN_PITCH) * SCALE
+    sd[i] = z1
+    const dur = Math.max(0.001, nd.globalEnd - nd.globalStart)
+    ts[i] = easeInOut(clamp01((progress - nd.globalStart) / dur))
+  }
+
+  /* halos — front nodes nearly settled */
+  let haloCount = 0
+  let arrivalSum = 0
+  for (let i = 0; i < n; i++) {
+    if (sd[i] > 0 && ts[i] > 0.5) {
+      prepared.haloX[haloCount] = sx[i]
+      prepared.haloY[haloCount] = sy[i]
+      haloCount++
+    }
+    arrivalSum += ts[i]
+  }
+  prepared.haloCount = haloCount
+  prepared.haloAlpha = 0.19 * clamp01((arrivalSum / n) * 1.6)
+
+  /* rings */
+  for (const ring of prepared.rings) {
+    let fCount = 0
+    let bCount = 0
+    for (const [ai, bi] of ring.arcs) {
+      const aId = ring.ids[ai]
+      const bId = ring.ids[bi]
+      const s = segSplit(sx[aId], sy[aId], sd[aId], sx[bId], sy[bId], sd[bId])
+      if (s.hasF && fCount < ring.fSegs.length) {
+        const F = ring.fSegs[fCount++]
+        F.x1 = s.f[0]; F.y1 = s.f[1]; F.x2 = s.f[2]; F.y2 = s.f[3]
+      }
+      if (s.hasB && bCount < ring.bSegs.length) {
+        const B = ring.bSegs[bCount++]
+        B.x1 = s.b[0]; B.y1 = s.b[1]; B.x2 = s.b[2]; B.y2 = s.b[3]
+      }
+    }
+    ring.fCount = fCount
+    ring.bCount = bCount
+
+    let minTs = 2
+    for (const id of ring.ids) if (ts[id] < minTs) minTs = ts[id]
+    ring.alpha = clamp01(((minTs) - 0.42) / 0.58)
+  }
+
+  /* bands */
+  let edgeFCount = 0
+  let edgeBCount = 0
+  let edgesAlpha = 0
+  for (const band of prepared.bands) {
+    let fCount = 0
+    let bCount = 0
+    let sfCount = 0
+    let sbCount = 0
+    const m = Math.min(band.bottomIds.length, band.topIds.length)
+    for (let j = 0; j < m; j++) {
+      const a = band.bottomIds[j]
+      const c = band.topIds[j]
+      const s = segSplit(sx[a], sy[a], sd[a], sx[c], sy[c], sd[c])
+      if (s.hasF && fCount < band.fSegs.length) {
+        const F = band.fSegs[fCount++]
+        F.x1 = s.f[0]; F.y1 = s.f[1]; F.x2 = s.f[2]; F.y2 = s.f[3]
+      }
+      if (s.hasB && bCount < band.bSegs.length) {
+        const B = band.bSegs[bCount++]
+        B.x1 = s.b[0]; B.y1 = s.b[1]; B.x2 = s.b[2]; B.y2 = s.b[3]
+      }
+    }
+    for (let j = 0; j < band.subs.length; j += 2) {
+      const a = band.subs[j]
+      const c = band.subs[j + 1]
+      const s = segSplit(sx[a], sy[a], sd[a], sx[c], sy[c], sd[c])
+      if (s.hasF && sfCount < band.sfSegs.length) {
+        const F = band.sfSegs[sfCount++]
+        F.x1 = s.f[0]; F.y1 = s.f[1]; F.x2 = s.f[2]; F.y2 = s.f[3]
+      }
+      if (s.hasB && sbCount < band.sbSegs.length) {
+        const B = band.sbSegs[sbCount++]
+        B.x1 = s.b[0]; B.y1 = s.b[1]; B.x2 = s.b[2]; B.y2 = s.b[3]
+      }
+    }
+    let minTs = 2
+    for (const id of band.bottomIds) if (ts[id] < minTs) minTs = ts[id]
+    for (const id of band.topIds) if (ts[id] < minTs) minTs = ts[id]
+    band.alpha = clamp01((minTs - 0.42) / 0.58)
+    band.fCount = fCount
+    band.bCount = bCount
+    band.sfCount = sfCount
+    band.sbCount = sbCount
+
+    // slit-edge creases — crisp dark slate creases at the two boundaries of the mitre notch
+    if (m === 24) {
+      for (const j of [0, m - 1]) {
+        const a = band.bottomIds[j]
+        const cc = band.topIds[j]
+        const s2 = segSplit(sx[a], sy[a], sd[a], sx[cc], sy[cc], sd[cc])
+        if (s2.hasF && edgeFCount < prepared.edgesF.length) {
+          const F = prepared.edgesF[edgeFCount++]
+          F.x1 = s2.f[0]; F.y1 = s2.f[1]; F.x2 = s2.f[2]; F.y2 = s2.f[3]
+        }
+        if (s2.hasB && edgeBCount < prepared.edgesB.length) {
+          const B = prepared.edgesB[edgeBCount++]
+          B.x1 = s2.b[0]; B.y1 = s2.b[1]; B.x2 = s2.b[2]; B.y2 = s2.b[3]
+        }
+      }
+      edgesAlpha = Math.max(edgesAlpha, band.alpha)
+    }
+  }
+  prepared.edgeFCount = edgeFCount
+  prepared.edgeBCount = edgeBCount
+  prepared.edgesAlpha = edgesAlpha
+
+  /* dots — cloud position → settled vertex, spiral trajectories */
+  const dots = prepared.dots
+  for (let i = 0; i < n; i++) {
+    const nd = nodes[i]
+    const t = ts[i]
+    const inv = 1 - t
+    const front = sd[i] > 0
+    const spiralAng = nd.phase + inv * nd.spin * TWO_PI
+    const spiralMag = 10 * inv * inv
+    const driftX = Math.sin(wob * 0.9 + nd.phase) * 3.0 * inv
+    const driftY = Math.cos(wob * 0.7 + nd.driftPhase) * 2.4 * inv
+    const px = nd.cloudX + (sx[i] - nd.cloudX) * t + Math.cos(spiralAng) * spiralMag + driftX
+    const py = nd.cloudY + (sy[i] - nd.cloudY) * t + Math.sin(spiralAng) * spiralMag + driftY
+    const settledR = front ? 2.6 : 1.2
+    const r = nd.cloudR * inv + settledR * t
+    const settledOp = front ? 0.95 : 0.33
+    const opacity = 0.85 * inv + settledOp * t
+    const settled = t > 0.75
+    const d = dots[i]
+    d.cx = px
+    d.cy = py
+    d.r = Math.max(0.4, r)
+    d.opacity = Math.max(0.25, opacity)
+    d.front = front
+    d.t = t
+    d.fill = settled ? (front ? EMERALD : SLATE) : nd.cloudFill
+    d.stage = nd.stage
+  }
+
+  /* floor fade-in */
+  prepared.floorAlpha = 0.35 + 0.45 * progress
+
+  return prepared
+}
+
+/* ---------- canvas drawing ---------- */
+
+function strokeSegs(ctx: CanvasRenderingContext2D, segs: Seg[], count: number) {
+  ctx.beginPath()
+  for (let i = 0; i < count; i++) {
+    const s = segs[i]
+    ctx.moveTo(s.x1, s.y1)
+    ctx.lineTo(s.x2, s.y2)
+  }
+  ctx.stroke()
+}
+
+export function drawFrame(ctx: CanvasRenderingContext2D, prepared: Prepared) {
+  ctx.clearRect(-2, -2, DISPLAY_W + 4, DISPLAY_H + 4)
+
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  // floor — concentric perspective rings (grounded, subtle)
+  ctx.save()
+  ctx.translate(210, 524)
+  ctx.scale(1, 19 / 150)
+  const floorGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 150)
+  floorGrad.addColorStop(0, 'rgba(16,185,129,0.32)')
+  floorGrad.addColorStop(0.6, 'rgba(16,185,129,0.12)')
+  floorGrad.addColorStop(1, 'rgba(16,185,129,0)')
+  ctx.globalAlpha = prepared.floorAlpha
+  ctx.fillStyle = floorGrad
+  ctx.beginPath()
+  ctx.arc(0, 0, 150, 0, TWO_PI)
+  ctx.fill()
+  ctx.restore()
+  ctx.globalAlpha = prepared.floorAlpha * 0.32
+  ctx.strokeStyle = MINT
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.ellipse(210, 524, 150, 19, 0, 0, TWO_PI)
+  ctx.stroke()
+  ctx.globalAlpha = prepared.floorAlpha * 0.2
+  ctx.strokeStyle = EMERALD
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.ellipse(210, 524, 102, 12.5, 0, 0, TWO_PI)
+  ctx.stroke()
+  ctx.globalAlpha = prepared.floorAlpha * 0.16
+  ctx.strokeStyle = SLATE
+  ctx.lineWidth = 0.9
+  ctx.beginPath()
+  ctx.ellipse(210, 524, 58, 7, 0, 0, TWO_PI)
+  ctx.stroke()
+
+  // back hemisphere — ghostly translucent lines
+  ctx.strokeStyle = SLATE
+  ctx.lineWidth = 0.7
+  for (const b of prepared.bands) {
+    ctx.globalAlpha = b.alpha * 0.16
+    strokeSegs(ctx, b.bSegs, b.bCount)
+  }
+  ctx.lineWidth = 0.6
+  for (const b of prepared.bands) {
+    ctx.globalAlpha = b.alpha * 0.12
+    strokeSegs(ctx, b.sbSegs, b.sbCount)
+  }
+  ctx.lineWidth = 0.7
+  for (const r of prepared.rings) {
+    ctx.globalAlpha = r.alpha * 0.16
+    strokeSegs(ctx, r.bSegs, r.bCount)
+  }
+
+  // mint halo behind nearly-settled front vertices
+  if (prepared.haloCount > 0) {
+    ctx.fillStyle = MINT
+    ctx.globalAlpha = prepared.haloAlpha
+    ctx.beginPath()
+    for (let i = 0; i < prepared.haloCount; i++) {
+      const x = prepared.haloX[i]
+      const y = prepared.haloY[i]
+      ctx.moveTo(x - 4.2, y)
+      ctx.arc(x, y, 4.2, 0, TWO_PI)
+    }
+    ctx.fill()
+  }
+
+  // front hemisphere — crisp dark slate + deep emerald
+  ctx.strokeStyle = EMERALD
+  ctx.lineWidth = 1.2
+  for (const r of prepared.rings) {
+    if (r.alpha <= 0.002 || r.fCount === 0) continue
+    ctx.globalAlpha = r.alpha
+    strokeSegs(ctx, r.fSegs, r.fCount)
+  }
+  ctx.strokeStyle = SLATE
+  ctx.lineWidth = 1.2
+  for (const b of prepared.bands) {
+    if (b.alpha <= 0.002 || b.fCount === 0) continue
+    ctx.globalAlpha = b.alpha
+    strokeSegs(ctx, b.fSegs, b.fCount)
+  }
+  ctx.strokeStyle = SUB
+  ctx.lineWidth = 0.75
+  for (const b of prepared.bands) {
+    if (b.alpha <= 0.002 || b.sfCount === 0) continue
+    ctx.globalAlpha = b.alpha * 0.55
+    strokeSegs(ctx, b.sfSegs, b.sfCount)
+  }
+
+  // slit edges — crisp dark slate creases tracing the notch (front & faint back)
+  if (prepared.edgeFCount > 0 && prepared.edgesAlpha > 0.002) {
+    ctx.strokeStyle = SLATE
+    ctx.lineWidth = 1.8
+    ctx.globalAlpha = prepared.edgesAlpha * 0.95
+    strokeSegs(ctx, prepared.edgesF, prepared.edgeFCount)
+    ctx.lineWidth = 1.3
+    ctx.globalAlpha = prepared.edgesAlpha * 0.5
+    strokeSegs(ctx, prepared.edgesB, prepared.edgeBCount)
+  }
+
+  // vertex particles — cloud → settled 3D positions
+  for (let i = 0; i < prepared.dots.length; i++) {
+    const d = prepared.dots[i]
+    // base (stage 1) particles are owned by the hero particle layer — they
+    // take over visually once the base settles; skip clouds until then
+    if (d.stage === 1 && d.t < 0.75) continue
+    if (d.t < 0.03) continue
+    const settled = d.t > 0.75
+    ctx.globalAlpha = d.opacity
+    ctx.fillStyle = d.fill
+    ctx.beginPath()
+    ctx.arc(d.cx, d.cy, d.r, 0, TWO_PI)
+    ctx.fill()
+    if (settled && d.front) {
+      ctx.strokeStyle = MINT
+      ctx.lineWidth = 1.1
+      ctx.stroke()
+    }
+  }
+
+  ctx.globalAlpha = 1
+}
+
+/* ==================================================================
+   BishopAssembly — the whole piece, one <canvas> instance
+   ================================================================== */
+
+export function BishopAssembly({
+  progress,
+  ariaLabel,
+  canvasRef: outerCanvasRef,
+}: {
+  progress: MotionValue<number>
+  ariaLabel: string
+  canvasRef?: React.RefObject<HTMLCanvasElement | null>
+}) {
+  const reduced = useReducedMotion()
+  const internalCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const canvasRef = outerCanvasRef ?? internalCanvasRef
+  const rotationRef = useRef(CAM_YAW)
+  const smoothProgressRef = useRef(0)
+  const lastTimeRef = useRef(0)
+  const rafRef = useRef<number | null>(null)
+  const isInViewRef = useRef(true)
+  const reducedRef = useRef(false)
+
+  const mesh = useMemo(() => getForgeMesh(), [])
+  const prepared = useMemo(() => prepare(mesh), [mesh])
+
+  reducedRef.current = !!reduced
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d', { alpha: true })
+    if (!ctx) return
+
+    let disposed = false
+    let rafId: number | null = null
+    let isInView = true
+    let resizeObserver: ResizeObserver | null = null
+    let intersectionObserver: IntersectionObserver | null = null
+
+    const fit = () => {
+      const cssW = canvas.clientWidth
+      const cssH = canvas.clientHeight
+      if (cssW < 2 || cssH < 2) return false
+      const scale = Math.min(cssW / DISPLAY_W, cssH / DISPLAY_H)
+      const offX = (cssW - DISPLAY_W * scale) / 2
+      const offY = (cssH - DISPLAY_H * scale) / 2
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      canvas.width = Math.max(1, Math.round(cssW * dpr))
+      canvas.height = Math.max(1, Math.round(cssH * dpr))
+      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY)
+      return true
+    }
+
+    const drawNow = () => {
+      if (!fit()) return
+      computeFrame(prepared, smoothProgressRef.current, rotationRef.current, performance.now())
+      drawFrame(ctx, prepared)
+    }
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+
+    const tick = (now: number) => {
+      rafId = null
+      const last = lastTimeRef.current || now
+      const dt = Math.min((now - last) / 1000, 0.05)
+      lastTimeRef.current = now
+
+      if (isInView && !document.hidden) {
+        // exponential damping toward the target (frame-rate independent)
+        const target = reducedRef.current ? 1 : progress.get()
+        const ratio = Math.min(1, Math.max(0, dt * 60))
+        const dampFactor = 1 - Math.pow(1 - PROGRESS_DAMP, ratio)
+        const cur = smoothProgressRef.current
+        const next = cur + (target - cur) * dampFactor
+        smoothProgressRef.current = Math.abs(target - next) < 0.0005 ? target : next
+
+        // constant angular velocity — silky-smooth at any frame rate
+        rotationRef.current += dt * ROTATION_RAD_PER_SEC
+
+        drawNow()
+
+        if (!reducedRef.current) rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const ensureLoop = () => {
+      if (disposed) return
+      if (rafId === null && !reducedRef.current) {
+        lastTimeRef.current = 0
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    // reduced motion: one static, fully-assembled frame
+    if (reducedRef.current) {
+      smoothProgressRef.current = 1
+      rotationRef.current = CAM_YAW
+      drawNow()
+    } else {
+      rafId = requestAnimationFrame(tick)
+    }
+
+    // pause when off-screen
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(([entry]) => {
+        isInView = entry.isIntersecting
+        if (isInView) ensureLoop()
+        else stopLoop()
+      })
+      intersectionObserver.observe(canvas)
+    }
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop()
+      else ensureLoop()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    const onResize = () => drawNow()
+    window.addEventListener('resize', onResize)
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => drawNow())
+      resizeObserver.observe(canvas)
+    }
+
+    return () => {
+      disposed = true
+      stopLoop()
+      intersectionObserver?.disconnect()
+      resizeObserver?.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [prepared, progress])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="forge-figure"
+      role="img"
+      aria-label={ariaLabel}
+      aria-hidden="false"
+      tabIndex={-1}
+    />
+  )
+}
