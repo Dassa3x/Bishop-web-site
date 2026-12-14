@@ -356,7 +356,7 @@ function StoreBanner() {
               <span className="mt-3 flex flex-col items-stretch gap-2 sm:mt-4 sm:flex-row sm:items-center">
                 <span className="btn btn-primary w-full gap-1.5 sm:w-auto" aria-hidden="true">
                   {t('storeBanner.cta')}
-                  <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
+                  <ArrowRight size={16} className="store-banner-arrow" />
                 </span>
                 <span className="hidden items-center gap-3 sm:flex">
                   {[t('storeBanner.trust1'), t('storeBanner.trust2')].map((item) => (
@@ -372,10 +372,6 @@ function StoreBanner() {
             </span>
           </span>
 
-          {/* the whole card is a link: make that obvious on hover and touch */}
-          <span className="pointer-events-none absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full border border-line bg-white/90 text-ink shadow-sm sm:hidden" aria-hidden="true">
-            <ArrowUpRight size={14} />
-          </span>
         </button>
       </div>
     </section>

@@ -463,6 +463,27 @@
   .group:focus-visible .arrow-nudge { transform: none; }
 }
 
+/* Store banner CTA arrow — desktop hover/keyboard focus glides it ~4px right
+   (label never moves); touch devices get the same nudge on press. Keyframes
+   intentionally avoid Tailwind translate utilities so the reduced-motion rule
+   below is authoritative. */
+.store-banner-arrow { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.group:hover .store-banner-arrow,
+.group:focus-visible .store-banner-arrow {
+  transform: translateX(4px);
+}
+@media (hover: none) {
+  .group:active .store-banner-arrow {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-banner-arrow { transition: none; transform: none; }
+  .group:hover .store-banner-arrow,
+  .group:focus-visible .store-banner-arrow,
+  .group:active .store-banner-arrow { transform: none; }
+}
+
 /* --- track banner + stack band (below the forge) --- */
 .track-banner {
   display: flex;
