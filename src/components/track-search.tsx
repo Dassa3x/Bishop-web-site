@@ -56,16 +56,14 @@ export function TrackSearch({
         maxLength={48}
         required
         inputMode="text"
-        className="min-w-0 flex-1 border-0 bg-transparent py-2 font-tabular text-[13.5px] tracking-wide text-ink outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[12px] placeholder:text-muted/80 sm:text-[15px] sm:placeholder:text-[13px]"
+        className="min-w-0 flex-1 border-0 bg-transparent py-2 font-tabular text-[16px] tracking-wide text-ink outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[13px] placeholder:text-muted/80 sm:text-[15px] sm:placeholder:text-[13px]"
       />
       <button
         type="submit"
         aria-label={prominent ? t('tracker.searchButton') : t('track.quickButton')}
-        className={`btn btn-primary shrink-0 gap-1.5 px-3.5 text-[12.5px] sm:px-4 sm:text-[13px] ${prominent ? 'col-span-3 sm:col-span-1' : ''} ${
-          variant === 'hero' ? 'min-h-[42px]' : 'min-h-[40px]'
-        }`}
+        className={`btn btn-primary shrink-0 gap-1.5 px-3.5 text-[13px] sm:px-4 sm:text-[13px] ${prominent ? 'col-span-3 sm:col-span-1' : ''} min-h-[44px]`}
       >
-        <span className={prominent ? '' : 'hidden xs:inline'}>{prominent ? t('tracker.searchButton') : t('track.quickButton')}</span>
+        <span>{prominent ? t('tracker.searchButton') : t('track.quickButton')}</span>
         <ArrowRight size={15} />
       </button>
     </form>

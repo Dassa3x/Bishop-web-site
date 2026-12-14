@@ -106,7 +106,7 @@ export function ProductCard({ product }: { product: Product }) {
         <p className="text-[9px] uppercase tracking-[0.12em] text-muted" style={{ fontWeight: 650 }}>
           {product.brand || product.category}
         </p>
-        <h3 className="mt-1 line-clamp-2 min-h-[34px] text-[12.5px] leading-[1.35] text-ink" style={{ fontWeight: 610 }}>
+        <h3 className="mt-1 line-clamp-2 text-[16px] leading-[1.35] text-ink sm:min-h-[34px] sm:text-[12.5px]" style={{ fontWeight: 610 }}>
           {name}
         </h3>
         <div className="mt-auto flex items-end justify-between gap-1.5 pt-2.5">
@@ -120,7 +120,7 @@ export function ProductCard({ product }: { product: Product }) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className={`mt-2.5 flex items-center justify-center gap-1 rounded-lg py-2 text-[11px] transition-all duration-300 ${
+          className={`mt-2.5 flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg py-2 text-[12.5px] transition-all duration-300 ${
             inStock
               ? 'bg-mint text-emerald-deep hover:bg-[#d8f0e6] active:scale-[0.98]'
               : 'bg-mist text-slate-body hover:bg-mist-deep active:scale-[0.98]'

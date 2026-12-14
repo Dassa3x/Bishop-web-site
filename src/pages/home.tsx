@@ -68,7 +68,7 @@ function Hero() {
             </h1>
 
             <p
-              className={`mt-3.5 max-w-[480px] animate-[fade-up_.7s_cubic-bezier(.22,1,.36,1)_both] text-slate-body ${lang === 'si' ? 'text-[14px] leading-[1.8] sm:text-[15.5px]' : 'text-[13.5px] leading-[1.6] sm:text-[15px]'
+              className={`mt-3.5 max-w-[480px] animate-[fade-up_.7s_cubic-bezier(.22,1,.36,1)_both] text-slate-body ${lang === 'si' ? 'text-[15.5px] leading-[1.8] sm:text-[15.5px]' : 'text-[15.5px] leading-[1.6] sm:text-[15px]'
                 }`}
               style={{ animationDelay: '180ms' }}
             >
@@ -156,7 +156,7 @@ function HeroArt() {
 
               <span className="btn btn-primary mt-1.5 w-full gap-1.5 px-2 sm:mt-2 sm:gap-2 sm:px-3">
                 <span
-                  className="min-w-0 text-balance text-[12px] leading-[1.25] sm:text-[13.5px]"
+                  className="min-w-0 text-balance text-[12.5px] leading-[1.25] sm:text-[13.5px]"
                   style={{ fontWeight: 620, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
                 >
                   {t(card.labelKey)}
@@ -404,8 +404,8 @@ function Why() {
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-mint text-emerald-deep">
                   <item.icon size={17} strokeWidth={2} />
                 </span>
-                <h3 className="mt-3.5 text-[14.5px] leading-snug">{item.title}</h3>
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-body">{item.body}</p>
+                <h3 className="mt-3.5 text-[16px] leading-snug sm:text-[14.5px]">{item.title}</h3>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-slate-body sm:text-[12.5px]">{item.body}</p>
               </div>
             </Reveal>
           ))}
@@ -507,9 +507,9 @@ function SoftwarePreview() {
                   </span>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
-                  <h3 className="line-clamp-1 text-[14.5px]" style={{ fontWeight: 620 }}>{pick(project.title, project.title_si)}</h3>
+                  <h3 className="line-clamp-1 text-[16px] sm:text-[14.5px]" style={{ fontWeight: 620 }}>{pick(project.title, project.title_si)}</h3>
                   <p className="mt-0.5 text-[10.5px] text-muted">{project.client}</p>
-                  <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-slate-body">
+                  <p className="mt-2 line-clamp-2 text-[14px] leading-relaxed text-slate-body sm:text-[12.5px]">
                     {pick(project.summary, project.summary_si)}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-1.5">

@@ -232,3 +232,26 @@
   .service-enter, .service-skeleton, .service-card, .service-progress span { animation: none; }
   .service-tabs::before, .service-progress span, .service-card { transition: none; }
 }
+
+/* ===========================================================================
+   Mobile pass (<768px) — phones. Appended last so these override the base
+   rules above (including equal-specificity ones).
+   =========================================================================== */
+@media (max-width: 767px) {
+  /* 44px+ tap targets / comfortable 16px controls inside the tracker */
+  .service-tabs button { min-height: 44px; font-size: 12px; }
+  .service-filters .field { font-size: 1rem; line-height: 1.35; min-height: 48px; padding-block: 8px; }
+  .service-filters input[type="search"] { min-height: 48px; padding-inline-start: 30px; }
+  .service-filters label > span { font-size: 0.72rem; }
+  .service-card h4 button { font-size: 0.9rem; }
+  .service-picker-title { font-size: 1.05rem; }
+  .service-picker-description { font-size: 0.8rem; }
+  .service-stat dd { font-size: 1.45rem; }
+  .service-dialog { width: calc(100vw - 20px); }
+  .service-editor textarea { font-size: 1rem; min-height: 96px; }
+  .service-checkbox { font-size: 0.9375rem; min-height: 44px; }
+  .service-timeline li { font-size: 0.82rem; padding: 6px 0; }
+  .service-details { padding: 12px; }
+  .service-lookup { padding: 14px; }
+  .service-lookup h2 { font-size: 1.15rem; }
+}

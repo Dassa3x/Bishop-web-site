@@ -32,8 +32,8 @@ function NotFound() {
     <div className="wrap grid min-h-[62vh] place-items-center py-16">
       <div className="text-center">
         <p className="font-tabular text-[64px] leading-none text-line-strong" style={{ fontWeight: 800 }}>404</p>
-        <h1 className="mt-3 text-[24px]">{t('notFound.title')}</h1>
-        <p className="mt-2 text-[13.5px] text-slate-body">{t('notFound.body')}</p>
+        <h1 className="mt-3 text-[28px]">{t('notFound.title')}</h1>
+        <p className="mt-2 text-[15px] text-slate-body">{t('notFound.body')}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => navigate('/')} className="btn btn-primary btn-sm">{t('nav.home')}</button>
           <button type="button" onClick={() => navigate('/track')} className="btn btn-ghost btn-sm">{t('nav.track')}</button>
@@ -130,7 +130,7 @@ function Router() {
 
   return (
     <Suspense fallback={<PageFallback />}>
-      <main key={route.name} className="page-enter pb-[62px] md:pb-0">{page}</main>
+      <main key={route.name} className="page-enter pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0">{page}</main>
     </Suspense>
   )
 }
@@ -159,7 +159,7 @@ export default function App() {
       <div className="flex min-h-dvh flex-col bg-white">
         <Header />
         <Router />
-        <Footer className="pb-[62px] md:pb-0" />
+        <Footer className="pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0" />
         <FloatingWhatsApp />
         <BottomNav />
       </div>

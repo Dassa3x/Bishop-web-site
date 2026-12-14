@@ -575,7 +575,7 @@ function TrackAndPortfolio() {
                     <p className="text-[10.5px] uppercase tracking-[0.12em] text-muted" style={{ fontWeight: 650 }}>
                       {project.client}
                     </p>
-                    <p className="mt-2 flex-1 text-[13px] leading-relaxed text-slate-body">
+                    <p className="mt-2 flex-1 text-[14px] leading-relaxed text-slate-body sm:text-[13px]">
                       {pick(project.summary, project.summary_si)}
                     </p>
                     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">

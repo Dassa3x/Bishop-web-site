@@ -144,8 +144,8 @@ export function SectionHead({
     >
       <div className={align === 'center' ? 'max-w-2xl' : 'max-w-2xl'}>
         {eyebrow && <p className="eyebrow mb-2.5">{eyebrow}</p>}
-        <h2 className="text-[26px] sm:text-[34px] leading-[1.1]">{title}</h2>
-        {lead && <p className="mt-3 text-[14.5px] leading-relaxed text-slate-body sm:text-[15.5px]">{lead}</p>}
+        <h2 className="text-[22px] leading-[1.12] sm:text-[26px] lg:text-[34px]">{title}</h2>
+        {lead && <p className="mt-3 text-[15.5px] leading-relaxed text-slate-body">{lead}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

@@ -155,7 +155,7 @@ export default function AdminPage() {
         <div className="wrap py-6 sm:py-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-[32px]">{t('admin.title')}</h1>
+              <h1 className="text-[28px] leading-[1.12] sm:text-[32px]">{t('admin.title')}</h1>
               <p className="mt-2 break-all text-[13px] text-slate-body">{email}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +226,7 @@ export default function AdminPage() {
             {stock.map(product => (
               <article className="card min-w-0 space-y-2 p-4" key={product.id}>
                 <p className="text-[11px] text-muted">{product.sku}</p>
-                <h2 className="text-[14px]">{product.name}</h2>
+                <h2 className="text-[16px]">{product.name}</h2>
                 <p className="text-[12px] text-slate-body">{product.category} · {product.stock} {t('store.inStock')} · Rs {product.price.toLocaleString('en-LK')}</p>
                 <div className="flex gap-2">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNotice(null); setEditingProduct(product) }}>{t('admin.edit')}</button>
@@ -302,7 +302,7 @@ function Modal({ title, onClose, actions, children }: { title: string; onClose: 
     <dialog ref={dialog} aria-labelledby={titleId} className="service-dialog" onCancel={event => { event.preventDefault(); onClose() }}>
       <div className="service-dialog-inner">
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <h2 id={titleId} className="min-w-0 text-[17px]">{title}</h2>
+          <h2 id={titleId} className="min-w-0 text-[18px]">{title}</h2>
           <button type="button" className="btn btn-ghost btn-icon shrink-0" onClick={onClose} aria-label={t('common.close')}><X size={15} /></button>
         </header>
         <div className="min-h-0 overflow-y-auto overscroll-contain p-5">{children}</div>
@@ -446,8 +446,8 @@ function SignInCard({ onSignedIn }: { onSignedIn: (email: string) => void }) {
         <span className="grid h-11 w-11 place-items-center rounded-[13px] bg-ink text-white">
           <Wrench size={19} />
         </span>
-        <h1 className="mt-4 text-[22px]">{t('admin.signIn')}</h1>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-body">{t('admin.signInBody')}</p>
+        <h1 className="mt-4 text-[20px]">{t('admin.signIn')}</h1>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-slate-body">{t('admin.signInBody')}</p>
 
         <form onSubmit={submit} className="mt-5 space-y-3">
           <div>
@@ -537,7 +537,7 @@ function ProductEditor({
             <input id="p-brand" className="field text-[13.5px]" value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} />
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 min-[420px]:grid-cols-3">
           <div>
             <label className="label" htmlFor="p-price">{t('admin.price')}</label>
             <input

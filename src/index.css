@@ -1079,3 +1079,48 @@ html[lang="si"] .forge-hero-description {
   .forge-hero-description { margin-top: 0.45rem; font-size: 0.9rem; }
   .forge-figure { width: 100%; max-width: min(460px, calc((100vh - 10rem) * 0.75)); height: min(520px, calc(100vh - 10rem)); }
 }
+
+/* ===========================================================================
+   Mobile pass (<768px) — consistent phone rules.
+   Appended last (after every base rule and the unlayered forge section) so
+   these override both the @layer components/utilities and the forge mobile
+   block. Everything here is scoped to phones — desktop is untouched.
+   =========================================================================== */
+@media (max-width: 767px) {
+  /* ~16px page gutters */
+  .wrap { padding-inline: 16px; }
+  /* Track/portfolio strip: wrap the button below the copy on phones */
+  .track-banner { flex-wrap: wrap; row-gap: 0.8rem; }
+  .track-banner .btn { flex: 1 1 100%; justify-content: center; }
+  .track-banner-copy p { font-size: 0.85rem; }
+  .stack-title { font-size: 0.92rem; }
+  .stack-body { font-size: 0.84rem; }
+
+
+  /* Form controls ≥16px text — prevents iOS Safari from auto-zooming the page
+     on focus. Covers .field + all its element variants regardless of the
+     explicit Tailwind font-size utilities set in the markup. */
+  .field {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  /* 44px+ tap areas */
+  .chip {
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 1rem;
+    font-size: 0.85rem;
+  }
+  .btn-sm {
+    min-height: 44px;
+  }
+
+  /* Card/section titles: 22–24px section titles and 18–20px card titles are
+     applied page-by-page; body copy ~16px follows via page-level tweaks. */
+  .forge-hero-title { font-size: clamp(1.85rem, 7.6vw, 2.05rem); }
+  .forge-card-title { font-size: 1.18rem; }
+  .forge-card-body { font-size: 0.94rem; line-height: 1.62; }
+  .forge-points { font-size: 0.88rem; }
+  .forge-warranty { font-size: 0.87rem; line-height: 1.55; }
+}
