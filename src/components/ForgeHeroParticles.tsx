@@ -15,7 +15,7 @@
  */
 import { useEffect } from 'react'
 import type { MotionValue } from 'framer-motion'
-import { getForgePrepared, type Prepared } from './ForgeBishopAssembly'
+import { getForgePrepared, DEFAULT_VIEWPORT, type Prepared, type ForgeViewport } from './ForgeBishopAssembly'
 import { rand } from './forge-mesh'
 
 const TWO_PI = Math.PI * 2
@@ -49,6 +49,7 @@ interface Props {
   groupRef: React.RefObject<SVGGElement | null>
   progress: MotionValue<number>
   reduced: boolean
+  viewport?: ForgeViewport
 }
 
 export default function ForgeHeroParticles({
@@ -59,6 +60,7 @@ export default function ForgeHeroParticles({
   groupRef,
   progress,
   reduced,
+  viewport = DEFAULT_VIEWPORT,
 }: Props) {
   useEffect(() => {
     if (reduced) return
@@ -143,10 +145,10 @@ export default function ForgeHeroParticles({
         if (canvas && container) {
           const cRect = canvas.getBoundingClientRect()
           const ctRect = container.getBoundingClientRect()
-          const cssScale = Math.min(cRect.width / 420, cRect.height / 560)
+          const cssScale = Math.min(cRect.width / viewport.w, cRect.height / viewport.h)
           if (cssScale > 0.001) {
-            const offX = (cRect.width - 420 * cssScale) / 2
-            const offY = (cRect.height - 560 * cssScale) / 2
+            const offX = (cRect.width - viewport.w * cssScale) / 2 - viewport.x0 * cssScale
+            const offY = (cRect.height - viewport.h * cssScale) / 2 - viewport.y0 * cssScale
             const baseCX = cRect.left - ctRect.left
             const baseCY = cRect.top - ctRect.top
             for (let i = 0; i < n; i++) {
@@ -189,7 +191,7 @@ export default function ForgeHeroParticles({
       iv.disconnect()
       for (const c of circles) c.remove()
     }
-  }, [reduced, progress, containerRef, bandRef, canvasRef, layerRef, groupRef])
+  }, [reduced, progress, containerRef, bandRef, canvasRef, layerRef, groupRef, viewport])
 
   /* render nothing — the svg itself is rendered by the parent; circles
      are appended here */

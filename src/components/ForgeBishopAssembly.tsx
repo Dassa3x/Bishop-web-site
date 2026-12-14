@@ -29,15 +29,57 @@ import { useReducedMotion, type MotionValue } from 'framer-motion'
 import { getForgeMesh, rand, type Mesh } from './forge-mesh'
 
 /* ---------- logical canvas space (matches the mesh's projection space) ---------- */
+
+/**
+ * Displayed logical space inside a viewport. The mesh projects into a stable
+ * logical space (origin OX/OY at mesh centre x=210); the viewport only
+ * decides how much of that space the canvas is framed around.
+ * A larger/tighter viewport makes the bishop fill more of the box —
+ * phones use the tight frame so the crown and base both sit close to the edges.
+ */
+export interface ForgeViewport {
+  /** viewport logical width (box content span) */
+  w: number
+  /** viewport logical height */
+  h: number
+  /** viewport logical x origin (top-left corner of the frame) */
+  x0: number
+  /** viewport logical y origin (top-left corner of the frame) */
+  y0: number
+  /** projection origin (mesh centre x + vertical origin) */
+  ox: number
+  oy: number
+  scale: number
+}
+
+/* full-frame view (desktop + SSR default) */
 const DISPLAY_W = 420
 const DISPLAY_H = 560
+export const DEFAULT_VIEWPORT: ForgeViewport = {
+  w: DISPLAY_W,
+  h: DISPLAY_H,
+  x0: 0,
+  y0: 0,
+  ox: 210,
+  oy: 88,
+  scale: 0.78,
+}
+
+/* tight frame — the bishop's actual bounds, so both crown and base
+   fill the canvas with a small margin around the drawing */
+export const TIGHT_VIEWPORT: ForgeViewport = {
+  w: 348,
+  h: 480,
+  x0: 36,
+  y0: 71,
+  ox: 210,
+  oy: 88,
+  scale: 0.78,
+}
 
 /* ---------- camera ---------- */
 const CAM_YAW = 33 * (Math.PI / 180)
 const CAM_PITCH = 14 * (Math.PI / 180)
-const OX = 210
-const OY = 88
-const SCALE = 0.78
 const COS_PITCH = Math.cos(CAM_PITCH)
 const SIN_PITCH = Math.sin(CAM_PITCH)
 const TWO_PI = Math.PI * 2
@@ -303,9 +345,18 @@ function segSplit(
  * @param yaw       camera YAW in radians (slow turntable spin)
  * @param time      animation time in ms (ambient cloud wobble)
  */
-export function computeFrame(prepared: Prepared, progress: number, yaw: number, time = 0): Prepared {
+export function computeFrame(
+  prepared: Prepared,
+  progress: number,
+  yaw: number,
+  time = 0,
+  vp: ForgeViewport = DEFAULT_VIEWPORT,
+): Prepared {
   const cosY = Math.cos(yaw)
   const sinY = Math.sin(yaw)
+  const ox = vp.ox
+  const oy = vp.oy
+  const sc = vp.scale
   const nodes = prepared.nodes
   const n = nodes.length
   const sx = prepared.sx
@@ -318,8 +369,8 @@ export function computeFrame(prepared: Prepared, progress: number, yaw: number, 
     const nd = nodes[i]
     const x1 = nd.vx * cosY + nd.vz * sinY
     const z1 = -nd.vx * sinY + nd.vz * cosY
-    sx[i] = OX + x1 * SCALE
-    sy[i] = OY + (nd.vy * COS_PITCH + z1 * SIN_PITCH) * SCALE
+    sx[i] = ox + x1 * sc
+    sy[i] = oy + (nd.vy * COS_PITCH + z1 * SIN_PITCH) * sc
     sd[i] = z1
     const dur = Math.max(0.001, nd.globalEnd - nd.globalStart)
     ts[i] = easeInOut(clamp01((progress - nd.globalStart) / dur))
@@ -478,15 +529,15 @@ function strokeSegs(ctx: CanvasRenderingContext2D, segs: Seg[], count: number) {
   ctx.stroke()
 }
 
-export function drawFrame(ctx: CanvasRenderingContext2D, prepared: Prepared) {
-  ctx.clearRect(-2, -2, DISPLAY_W + 4, DISPLAY_H + 4)
+export function drawFrame(ctx: CanvasRenderingContext2D, prepared: Prepared, vp: ForgeViewport = DEFAULT_VIEWPORT) {
+  ctx.clearRect(vp.x0 - 4, vp.y0 - 4, vp.w + 8, vp.h + 8)
 
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 
   // floor — concentric perspective rings (grounded, subtle)
   ctx.save()
-  ctx.translate(210, 524)
+  ctx.translate(vp.ox, 524)
   ctx.scale(1, 19 / 150)
   const floorGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 150)
   floorGrad.addColorStop(0, 'rgba(16,185,129,0.32)')
@@ -502,19 +553,19 @@ export function drawFrame(ctx: CanvasRenderingContext2D, prepared: Prepared) {
   ctx.strokeStyle = MINT
   ctx.lineWidth = 1.1
   ctx.beginPath()
-  ctx.ellipse(210, 524, 150, 19, 0, 0, TWO_PI)
+  ctx.ellipse(vp.ox, 524, 150, 19, 0, 0, TWO_PI)
   ctx.stroke()
   ctx.globalAlpha = prepared.floorAlpha * 0.2
   ctx.strokeStyle = EMERALD
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.ellipse(210, 524, 102, 12.5, 0, 0, TWO_PI)
+  ctx.ellipse(vp.ox, 524, 102, 12.5, 0, 0, TWO_PI)
   ctx.stroke()
   ctx.globalAlpha = prepared.floorAlpha * 0.16
   ctx.strokeStyle = SLATE
   ctx.lineWidth = 0.9
   ctx.beginPath()
-  ctx.ellipse(210, 524, 58, 7, 0, 0, TWO_PI)
+  ctx.ellipse(vp.ox, 524, 58, 7, 0, 0, TWO_PI)
   ctx.stroke()
 
   // back hemisphere — ghostly translucent lines
@@ -614,10 +665,13 @@ export function BishopAssembly({
   progress,
   ariaLabel,
   canvasRef: outerCanvasRef,
+  viewport = DEFAULT_VIEWPORT,
 }: {
   progress: MotionValue<number>
   ariaLabel: string
   canvasRef?: React.RefObject<HTMLCanvasElement | null>
+  /** tight logical frame to crop/scale the drawing into — desktop default. */
+  viewport?: ForgeViewport
 }) {
   const reduced = useReducedMotion()
   const internalCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -650,9 +704,9 @@ export function BishopAssembly({
       const cssW = canvas.clientWidth
       const cssH = canvas.clientHeight
       if (cssW < 2 || cssH < 2) return false
-      const scale = Math.min(cssW / DISPLAY_W, cssH / DISPLAY_H)
-      const offX = (cssW - DISPLAY_W * scale) / 2
-      const offY = (cssH - DISPLAY_H * scale) / 2
+      const scale = Math.min(cssW / viewport.w, cssH / viewport.h)
+      const offX = (cssW - viewport.w * scale) / 2 - viewport.x0 * scale
+      const offY = (cssH - viewport.h * scale) / 2 - viewport.y0 * scale
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       canvas.width = Math.max(1, Math.round(cssW * dpr))
       canvas.height = Math.max(1, Math.round(cssH * dpr))
@@ -662,8 +716,8 @@ export function BishopAssembly({
 
     const drawNow = () => {
       if (!fit()) return
-      computeFrame(prepared, smoothProgressRef.current, rotationRef.current, performance.now())
-      drawFrame(ctx, prepared)
+      computeFrame(prepared, smoothProgressRef.current, rotationRef.current, performance.now(), viewport)
+      drawFrame(ctx, prepared, viewport)
     }
 
     const stopLoop = () => {
@@ -745,7 +799,7 @@ export function BishopAssembly({
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
     }
-  }, [prepared, progress])
+  }, [prepared, progress, viewport])
 
   return (
     <canvas

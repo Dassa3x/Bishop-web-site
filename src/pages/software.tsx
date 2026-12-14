@@ -5,13 +5,13 @@ import {
   useScroll,
   useTransform,
   useMotionValue,
+  useMotionValueEvent,
   type MotionValue,
 } from 'framer-motion'
 import {
   ArrowUpRight,
   BadgeCheck,
   Check,
-  ChevronDown,
   Globe2,
   Layers,
   ShieldCheck,
@@ -24,7 +24,7 @@ import { WhatsAppIcon, waLink } from '../components/brand'
 import { site } from '../lib/i18n'
 import { Reveal, SectionHead } from '../components/layout'
 import { WhatsAppBand } from './home'
-import { BishopAssembly } from '../components/ForgeBishopAssembly'
+import { BishopAssembly, TIGHT_VIEWPORT } from '../components/ForgeBishopAssembly'
 import ForgeHeroParticles from '../components/ForgeHeroParticles'
 
 /* ------------------------------------------------------------------
@@ -193,14 +193,16 @@ function StageCard({
    Contact CTA — the final section of the left column
    ================================================================== */
 
-function ContactCtaSection() {
+function ContactCtaSection({ showComplete = true }: { showComplete?: boolean }) {
   const { t } = useApp()
   return (
     <section id="forge-cta" aria-labelledby="forge-cta-title" className="forge-cta-section">
-      <div className="forge-complete">
-        <Check size={13} strokeWidth={3.4} aria-hidden="true" />
-        {t('software.completionTitle')}
-      </div>
+      {showComplete && (
+        <div className="forge-complete">
+          <Check size={13} strokeWidth={3.4} aria-hidden="true" />
+          {t('software.completionTitle')}
+        </div>
+      )}
       <h3 id="forge-cta-title" className="forge-cta-title">
         {t('software.ctaTitle')}
       </h3>
@@ -224,7 +226,14 @@ function ContactCtaSection() {
    sequence. The scroll link jumps to the POS Systems card.
    ================================================================== */
 
-function Hero({ bandRef }: { bandRef: React.RefObject<HTMLDivElement | null> }) {
+function Hero({
+  bandRef,
+  showBand = true,
+}: {
+  bandRef: React.RefObject<HTMLDivElement | null>
+  /** desktop-only: hero particles anchor here (phones hide the band) */
+  showBand?: boolean
+}) {
   const { t } = useApp()
   return (
     <header className="forge-hero" aria-labelledby="forge-hero-title">
@@ -236,7 +245,7 @@ function Hero({ bandRef }: { bandRef: React.RefObject<HTMLDivElement | null> }) 
       </div>
 
       {/* particle band — the floating hero particles start here */}
-      <div className="forge-particle-band" ref={bandRef} aria-hidden="true" />
+      {showBand && <div className="forge-particle-band" ref={bandRef} aria-hidden="true" />}
     </header>
   )
 }
@@ -289,73 +298,54 @@ function useMobile(): boolean {
   return matches
 }
 
-function MobileServiceRow({
+function MobileStageCard({
   stage,
-  open,
-  onToggle,
   t,
 }: {
   stage: (typeof STAGES)[number]
-  open: boolean
-  onToggle: () => void
-  t: (key: DictKey) => string
+  t: (key: DictKey, vars?: Record<string, string | number>) => string
 }) {
   const Icon = stage.icon
+  const svcName = t(stage.primary)
+  const isQuote = stage.n <= 3
+  const ctaKey: DictKey = isQuote ? 'software.cardCtaQuote' : 'software.cardCtaAsk'
+  const msgKey: DictKey = isQuote ? 'software.cardMessageQuote' : 'software.cardMessageAsk'
+  const href = waLink(t(msgKey, { svc: svcName }))
   return (
-    <div className="forge-row" data-open={open ? 'true' : 'false'}>
-      <button
-        type="button"
-        className="forge-row-trigger"
-        id={`forge-row-${stage.n}`}
-        aria-expanded={open}
-        aria-controls={`forge-row-panel-${stage.n}`}
-        onClick={onToggle}
-      >
-        <span className="forge-row-icon" aria-hidden="true">
-          <Icon size={17} strokeWidth={1.9} />
-        </span>
-        <span className="forge-row-title">{t(stage.primary)}</span>
-        <span className="forge-row-chevron" aria-hidden="true">
-          <ChevronDown size={18} strokeWidth={2.2} />
-        </span>
-      </button>
-      <div
-        id={`forge-row-panel-${stage.n}`}
-        role="region"
-        aria-labelledby={`forge-row-${stage.n}`}
-        className="forge-row-panel"
-        data-open={open ? 'true' : 'false'}
-      >
-        <div className="forge-row-panel-inner">
-          <div className="forge-row-content">
-            <p className="forge-row-body">{t(stage.body)}</p>
-            <ul className="forge-row-points">
-              {stage.points.map((key) => (
-                <li key={key}>
-                  <Check size={12} strokeWidth={3.4} aria-hidden="true" />
-                  <span>{t(key)}</span>
-                </li>
-              ))}
-            </ul>
-            {stage.n === 5 && (
-              <p className="forge-warranty">
-                <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-deep" aria-hidden="true" />
-                <span>{t('software.warrantyNote')}</span>
-              </p>
-            )}
-            <a
-              href={waLink(t('software.ctaWhatsapp'))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-whatsapp btn-sm forge-row-cta"
-            >
-              <WhatsAppIcon size={16} />
-              <span>{t('software.ctaButton')}</span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+    <a
+      data-forge-card
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="forge-card forge-mobile-card"
+      aria-label={`${svcName} — ${t(ctaKey).replace(' →', '')}`}
+    >
+      <span className="forge-mobile-card-icon" aria-hidden="true">
+        <Icon size={20} strokeWidth={1.9} />
+      </span>
+      <span className="forge-card-title">{svcName}</span>
+      <span className="forge-card-body">{t(stage.body)}</span>
+      <ul className="forge-points">
+        {stage.points.map((key) => (
+          <li key={key}>
+            <span className="forge-point-mark" aria-hidden="true">
+              <Check size={10} strokeWidth={3.4} />
+            </span>
+            {t(key)}
+          </li>
+        ))}
+      </ul>
+      {stage.n === 5 && (
+        <p className="forge-warranty">
+          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-deep" aria-hidden="true" />
+          <span>{t('software.warrantyNote')}</span>
+        </p>
+      )}
+      <span className="forge-mobile-card-cta" aria-hidden="true">
+        <WhatsAppIcon size={15} />
+        <span>{t(ctaKey)}</span>
+      </span>
+    </a>
   )
 }
 
@@ -377,11 +367,14 @@ function readSafeAreaTop(): number {
 function ForgeSequence({ reduced }: { reduced: boolean }) {
   const { t } = useApp()
   const isMobile = useMobile()
-  const [openIndex, setOpenIndex] = useState(0)
-  const openIndexRef = useRef(0)
-  openIndexRef.current = openIndex
   const sequenceRef = useRef<HTMLDivElement | null>(null)
   const cardsRef = useRef<HTMLDivElement | null>(null)
+  /* mobile — the target assembly progress driven by which card is in the
+     reading area (set during scrolling; the rAF loop damps to it) */
+  const mobileStageRef = useRef(0.2)
+  /* completion state — the banner only shows once the bishop reaches ~100% */
+  const [complete, setComplete] = useState(false)
+  const completeRef = useRef(false)
   const bandRef = useRef<HTMLDivElement | null>(null)
   const particleLayerRef = useRef<SVGSVGElement | null>(null)
   const particleGroupRef = useRef<SVGGElement | null>(null)
@@ -392,13 +385,19 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
   const safeAreaRef = useRef(0)
   const headerHRef = useRef(66)
   const railHRef = useRef(118)
-  const clipStuckRef = useRef(false)
 
   const { scrollYProgress } = useScroll({
     target: sequenceRef,
     offset: ['start start', 'end 85%'],
   })
   const master = useMotionValue(0)
+  useMotionValueEvent(master, 'change', (v) => {
+    const done = v >= 0.97
+    if (done !== completeRef.current) {
+      completeRef.current = done
+      setComplete(done)
+    }
+  })
 
   // One continuous timeline. On first load at the top, the intro plays
   // automatically (dots travel right, the base assembles, the first card
@@ -407,6 +406,8 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
   useEffect(() => {
     if (reduced) {
       master.set(1)
+      completeRef.current = true
+      setComplete(true)
       return
     }
     const INTRO_END = 0.168
@@ -448,9 +449,9 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
         const isMobileView = window.matchMedia('(max-width: 767px)').matches
         let target: number
         if (isMobileView) {
-          // Phones — the bishop advances/rewinds to the open service's stage
-          const open = openIndexRef.current
-          target = open < 0 ? 0 : (open + 1) * 0.2
+          // Phones — advance/rewind the bishop to the card currently in the
+          // reading area (set by the scroll handler below)
+          target = mobileStageRef.current
         } else {
           const sp = scrollYProgress.get()
           const base = stuck
@@ -473,31 +474,53 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
     }
   }, [reduced, master, scrollYProgress])
 
+  /* ------------------------------------------------------------------
+     Phones — read the card currently entering the reading area and drive
+     the master progress to its stage. The scroll handler only updates the
+     target; the rAF loop damps toward it, so a stage keeps finishing even
+     after the visitor stops scrolling (and rewinds on the way back up).
+     ------------------------------------------------------------------ */
+  useEffect(() => {
+    if (!isMobile) return
+    const onUpdate = () => {
+      const nav = document.querySelector('.fixed.inset-x-0.bottom-0')
+      const navH = nav ? nav.getBoundingClientRect().height : 62
+      const navTop = window.innerHeight - navH
+      const cards = Array.from(
+        sequenceRef.current?.querySelectorAll<HTMLElement>('[data-forge-card]') ?? [],
+      )
+      let stage = 1 // the first card is in the reading area from the start
+      for (let i = 1; i < cards.length; i++) {
+        // a card has entered the reading area once its top edge crosses the
+        // reading area's bottom edge (just above the fixed bottom navigation)
+        if (cards[i].getBoundingClientRect().top <= navTop - 4) stage = i + 1
+      }
+      mobileStageRef.current = stage / STAGES.length
+    }
+    onUpdate()
+    window.addEventListener('scroll', onUpdate, { passive: true })
+    window.addEventListener('resize', onUpdate, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onUpdate)
+      window.removeEventListener('resize', onUpdate)
+    }
+  }, [isMobile])
+
   /* Measure the real header + rail heights (never fixed rem values) and keep
      the mobile clip band glued to the lower edge of the bishop area. */
   useEffect(() => {
-    const rail = railRef.current
     const sequence = sequenceRef.current
-    const clipBand = clipBandRef.current
-    if (!rail || !sequence || !clipBand) return
     headerRef.current = document.querySelector('[data-site-header]')
     safeAreaRef.current = readSafeAreaTop()
 
     let lastHeaderH = -1
-    let lastRailH = -1
 
     const syncVars = () => {
       const headerH = headerRef.current?.offsetHeight ?? 0
       if (headerH !== lastHeaderH) {
         lastHeaderH = headerH
         headerHRef.current = headerH
-        sequence.style.setProperty('--header-h', `${headerH}px`)
-      }
-      const railH = rail.offsetHeight
-      if (railH !== lastRailH) {
-        lastRailH = railH
-        railHRef.current = railH
-        sequence.style.setProperty('--rail-h', `${railH}px`)
+        sequence?.style.setProperty('--header-h', `${headerH}px`)
       }
     }
     syncVars()
@@ -507,83 +530,91 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
       syncVars()
     }
     window.addEventListener('resize', sync)
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncVars) : null
-    if (ro) {
-      ro.observe(rail)
-      if (headerRef.current) ro.observe(headerRef.current)
+    const header = headerRef.current
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && header) {
+      ro = new ResizeObserver(syncVars)
+      ro.observe(header)
     }
 
-    let stopped = false
-    let raf = 0
-    let lastPad = -1
-    let lastBandH = -1
-    const tick = () => {
-      raf = 0
-      if (stopped) return
-      if (window.matchMedia('(max-width: 767px)').matches) {
-        const r = rail.getBoundingClientRect()
-        const hidden = document.body.classList.contains('site-header-hidden')
-        const stuckTop = hidden ? Math.max(safeAreaRef.current, 8) : headerHRef.current + 8
-        if (!clipStuckRef.current && r.top <= stuckTop + 3) clipStuckRef.current = true
-        if (clipStuckRef.current && r.top > stuckTop + 240) clipStuckRef.current = false
-        const stuck = clipStuckRef.current
-        const pad = stuck ? Math.max(0, r.top) : 0
-        const h = Math.max(0, pad + r.height)
-        if (pad !== lastPad) {
-          lastPad = pad
-          clipBand.style.top = pad > 0 ? `${-pad}px` : '0px'
-        }
-        if (h !== lastBandH) {
-          lastBandH = h
-          clipBand.style.height = h > 0 ? `${h}px` : '0px'
+    /* desktop — clip band glued to the lower edge of the bishop area */
+    const rail = railRef.current
+    const clipBand = clipBandRef.current
+    if (rail && sequence && clipBand) {
+      let lastRailH = -1
+      const syncRail = () => {
+        const railH = rail.offsetHeight
+        if (railH !== lastRailH) {
+          lastRailH = railH
+          railHRef.current = railH
+          sequence.style.setProperty('--rail-h', `${railH}px`)
         }
       }
-      if (!stopped) raf = requestAnimationFrame(tick)
+      syncRail()
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro2 = new ResizeObserver(syncRail)
+        ro2.observe(rail)
+        void ro2 // desktop cleanup below (rAF + observers share `ro`)
+      }
     }
-    raf = requestAnimationFrame(tick)
 
     return () => {
-      stopped = true
-      if (raf) cancelAnimationFrame(raf)
       window.removeEventListener('resize', sync)
       ro?.disconnect()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const handleMobileToggle = (i: number) => {
-    setOpenIndex((prev) => (prev === i ? -1 : i))
-  }
-
   if (isMobile) {
-    /* ------- phones — normal-flow Bishop above an expandable service list ------- */
+    /* ------- phones — sticky centered Bishop above five always-expanded cards ------- */
     return (
       <div ref={sequenceRef} className="forge-sequence forge-sequence-mobile" aria-label={t('software.heroServices')}>
         <Hero bandRef={bandRef} />
-        <div className="forge-mobile-figure" aria-hidden="false">
-          <div className="forge-mobile-figure-inner">
-            <BishopAssembly progress={master} ariaLabel={t('software.figureLabel')} canvasRef={canvasRef} />
+
+        {/* particle layer — hero particles ride this layer into the sticky bishop */}
+        <svg ref={particleLayerRef} className="forge-particle-layer" aria-hidden="true">
+          <g ref={particleGroupRef} />
+        </svg>
+        <ForgeHeroParticles
+          containerRef={sequenceRef}
+          bandRef={bandRef}
+          canvasRef={canvasRef}
+          layerRef={particleLayerRef}
+          groupRef={particleGroupRef}
+          progress={master}
+          reduced={reduced}
+          viewport={TIGHT_VIEWPORT}
+        />
+
+        {/* sticky artwork — fills the band, never covers card text */}
+        <div className="forge-mobile-sticky">
+          <div className="forge-mobile-sticky-fill">
+            <BishopAssembly
+              progress={master}
+              ariaLabel={t('software.figureLabel')}
+              canvasRef={canvasRef}
+              viewport={TIGHT_VIEWPORT}
+            />
           </div>
+          <div className="forge-mobile-fade" aria-hidden="true" />
         </div>
+
+        {/* services — five always-expanded cards, one scroll */}
         <div className="forge-mobile-services">
           <h2 className="forge-mobile-services-title">{t('software.heroServices')}</h2>
-          <div className="forge-rows">
-            {STAGES.map((stage, i) => (
-              <MobileServiceRow
-                key={stage.n}
-                stage={stage}
-                open={openIndex === i}
-                onToggle={() => handleMobileToggle(i)}
-                t={t}
-              />
+          <ol className="forge-mobile-card-list">
+            {STAGES.map((stage) => (
+              <li key={stage.n}>
+                <MobileStageCard stage={stage} t={t} />
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
-        <ContactCtaSection />
+
+        <ContactCtaSection showComplete={complete} />
       </div>
     )
   }
-
   return (
     <div ref={sequenceRef} className="forge-sequence" aria-label={t('software.heroServices')}>
       <Hero bandRef={bandRef} />
