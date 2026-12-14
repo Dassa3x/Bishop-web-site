@@ -48,8 +48,8 @@ export default function TrackPage({ initialRef }: { initialRef?: string }) {
               {live && <span className="service-live"><span className="dot-live" />{t('common.live')}</span>}
               {demo && <span className="service-demo">{t('tracker.demo')}</span>}
             </div>
-            <h1 className="mt-2.5 text-[34px] sm:text-[44px]">{view === 'selection' ? t('services.ask') : kinds[kind][lang]}</h1>
-            <p className="mt-2.5 text-[14px] text-slate-body sm:text-[15px]">{view === 'selection' ? t('services.askHint') : t('tracker.subtitle')}</p>
+            <h1 className="mt-2.5 text-[30px] leading-[1.05] sm:text-[44px]">{view === 'selection' ? t('services.ask') : kinds[kind][lang]}</h1>
+            <p className="mt-2.5 text-[15.5px] leading-relaxed text-slate-body">{view === 'selection' ? t('services.askHint') : t('tracker.subtitle')}</p>
           </div>
           {view === 'selection' && <div className="w-full min-w-0 sm:max-w-[440px]">
             <TrackSearch key={initialRef ?? ''} variant="page" initial={initialRef} prominent />
@@ -218,17 +218,17 @@ function TicketLookup({ reference, onClose }: { reference: string; onClose: () =
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div className="space-y-3.5">
             <div className="service-details">
-              <p className="text-[12px] text-slate-body">{t('tracker.status')}</p>
-              <p className="mt-1 text-[15px] font-semibold">{stage[lang]}</p>
+              <p className="text-[13px] text-slate-body">{t('tracker.status')}</p>
+              <p className="mt-1 text-[16px] font-semibold">{stage[lang]}</p>
               <div className="mt-2.5"><ServiceProgress progress={record.progress} /></div>
               {record.dueOn && <p className="mt-2.5 text-[12px] text-slate-body">{t('tracker.estimate')} {fmtDateLong(record.dueOn, lang)}</p>}
             </div>
             <div className="service-details">
               <h3 className="text-[13px]">{t('tracker.latestUpdate')}</h3>
-              <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] text-slate-body">{detail?.updates[0]?.text || stage[lang]}</p>
+              <p className="mt-1.5 whitespace-pre-wrap break-words text-[15px] text-slate-body">{detail?.updates[0]?.text || stage[lang]}</p>
               <p className="mt-1 text-[11px] text-muted">{fmtDateLong(detail?.updates[0]?.at || record.updatedAt, lang)}</p>
             </div>
-            {detail?.issue && <p className="whitespace-pre-wrap break-words text-[13px] text-slate-body">{detail.issue}</p>}
+            {detail?.issue && <p className="whitespace-pre-wrap break-words text-[15px] text-slate-body">{detail.issue}</p>}
           </div>
           <Timeline ticket={record} />
         </div>

@@ -253,7 +253,7 @@ export default function StorePage() {
           <div className="max-w-[600px]">
             <p className="eyebrow">{t('store.stockNote')}</p>
             <h1 className="mt-3 text-[30px] leading-[1.06] sm:text-[42px]">{t('store.pageTitle')}</h1>
-            <p className="mt-3 text-[14px] leading-relaxed text-slate-body sm:text-[15.5px]">{t('store.pageLead')}</p>
+            <p className="mt-3 text-[15.5px] leading-relaxed text-slate-body">{t('store.pageLead')}</p>
           </div>
         </div>
       </section>
@@ -428,7 +428,7 @@ export default function StorePage() {
             <div className="rounded-[22px] border border-line bg-white px-5 py-14 text-center">
               <PackageSearch size={26} className="mx-auto text-muted/60" />
               <h2 className="mt-3 text-[17px]">{t('store.emptyTitle')}</h2>
-              <p className="mt-1.5 text-[13px] text-slate-body">{t('store.emptyBody')}</p>
+              <p className="mt-1.5 text-[14px] text-slate-body">{t('store.emptyBody')}</p>
               <button type="button" onClick={resetAll} className="btn btn-quiet btn-sm mt-4">
                 {t('store.reset')}
               </button>
@@ -448,7 +448,7 @@ export default function StorePage() {
               <div className="pointer-events-none absolute inset-0 circuit-light opacity-25" aria-hidden="true" />
               <div className="relative">
                 <h2 className="text-[19px] leading-snug sm:text-[23px]">{t('cta.title')}</h2>
-                <p className="mt-1.5 max-w-[460px] text-[12.5px] leading-relaxed text-white/60">{t('store.stockNote')}</p>
+                <p className="mt-1.5 max-w-[460px] text-[14px] leading-relaxed text-white/60 sm:text-[12.5px]">{t('store.stockNote')}</p>
               </div>
               <a href={waLink(t('cta.button'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp relative shrink-0">
                 <WhatsAppIcon size={17} />

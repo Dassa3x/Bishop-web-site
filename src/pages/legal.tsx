@@ -92,8 +92,8 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
         <div className="mx-auto max-w-[720px] space-y-5">
           {sections.map((section) => (
             <section key={section.h} className="rounded-[18px] border border-line bg-white p-5">
-              <h2 className="text-[15px]">{section.h}</h2>
-              <p className="mt-1.5 text-[13px] leading-[1.75] text-slate-body">{section.p}</p>
+              <h2 className="text-[18px] sm:text-[15px]">{section.h}</h2>
+              <p className="mt-1.5 text-[15px] leading-[1.7] text-slate-body sm:text-[13px]">{section.p}</p>
             </section>
           ))}
           <p className="pt-2 text-[11.5px] text-muted">

@@ -38,7 +38,7 @@ export default function ContactPage() {
         <div className="wrap relative pb-9 pt-9 sm:pb-12 sm:pt-14">
           <p className="eyebrow">{t('nav.contact')}</p>
           <h1 className="mt-3 max-w-[640px] text-[30px] leading-[1.06] sm:text-[42px]">{t('cta.title')}</h1>
-          <p className="mt-3 max-w-[560px] text-[14px] leading-relaxed text-slate-body sm:text-[15.5px]">{t('cta.body')}</p>
+          <p className="mt-3 max-w-[560px] text-[15.5px] leading-relaxed text-slate-body">{t('cta.body')}</p>
         </div>
       </section>
 
@@ -58,9 +58,9 @@ export default function ContactPage() {
                   <div className="mt-3.5">
                     <p className="text-[10.5px] uppercase tracking-[0.13em] text-muted" style={{ fontWeight: 650 }}>{channel.title}</p>
                     {channel.value && (
-                      <p className="mt-1 break-words text-[14.5px] text-ink" style={{ fontWeight: 620 }}>{channel.value}</p>
+                      <p className="mt-1 break-words text-[15.5px] text-ink" style={{ fontWeight: 620 }}>{channel.value}</p>
                     )}
-                    <p className="mt-1 text-[12px] leading-relaxed text-slate-body">{channel.note}</p>
+                    <p className="mt-1 text-[13.5px] leading-relaxed text-slate-body">{channel.note}</p>
                   </div>
                 </>
               )
@@ -80,13 +80,13 @@ export default function ContactPage() {
 
           <Reveal className="mt-3.5">
             <section aria-labelledby="personal-contacts" className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
-              <h2 id="personal-contacts" className="shrink-0 text-[14px]">{t('contact.personal')}</h2>
+              <h2 id="personal-contacts" className="shrink-0 text-[16px]">{t('contact.personal')}</h2>
               <ul className="grid flex-1 gap-2 min-[480px]:grid-cols-2">
                 {site.personalContacts.map((contact) => (
                   <li key={contact.name}>
                     <a
                       href={`tel:${contact.number}`}
-                      className="flex items-center gap-2.5 rounded-xl bg-mist/70 px-3 py-2.5 text-[12.5px] text-ink transition-colors hover:bg-mint"
+                      className="flex items-center gap-2.5 rounded-xl bg-mist/70 px-3 py-2.5 text-[14px] text-ink transition-colors hover:bg-mint"
                     >
                       <Phone size={15} className="shrink-0 text-emerald-deep" aria-hidden="true" />
                       <span className="font-semibold">{contact.name}</span>
@@ -132,7 +132,7 @@ export default function ContactPage() {
             <Reveal delay={80}>
               <div className="card flex h-full flex-col p-5">
                 <SectionHead eyebrow={t('home.processTitle')} title={t('pillars.trackerTitle')} />
-                <p className="-mt-4 flex-1 text-[12.5px] leading-relaxed text-slate-body">{t('pillars.trackerBody')}</p>
+                <p className="-mt-4 flex-1 text-[14px] leading-relaxed text-slate-body">{t('pillars.trackerBody')}</p>
                 <div className="mt-4 flex flex-col gap-2">
                   <a href={waLink(t('cta.button'))} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp whitespace-normal text-center">
                     <WhatsAppIcon size={17} />

@@ -27,7 +27,7 @@ export function BottomNav() {
                 type="button"
                 onClick={() => navigate(tab.path)}
                 aria-current={active ? 'page' : undefined}
-                className="relative flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 transition-colors active:bg-mist/80"
+                className="relative flex min-w-0 flex-col items-center gap-1 rounded-xl py-2.5 transition-colors active:bg-mist/80"
               >
                 <span
                   className={`absolute inset-x-3 top-0 h-[2.5px] rounded-full bg-emerald-bright transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -41,7 +41,7 @@ export function BottomNav() {
                   className={active ? 'text-ink' : 'text-muted'}
                 />
                 <span
-                  className={`max-w-full px-0.5 text-center text-[9.5px] leading-tight ${active ? 'text-ink' : 'text-muted'}`}
+                  className={`max-w-full px-0.5 text-center text-[10px] leading-tight ${active ? 'text-ink' : 'text-muted'}`}
                   style={{ fontWeight: active ? 650 : 550 }}
                 >
                   {t(tab.labelKey)}
@@ -54,10 +54,10 @@ export function BottomNav() {
           type="button"
           onClick={() => setMenuOpen(true)}
           aria-expanded={menuOpen}
-          className="relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2 transition-colors active:bg-mist/80"
+          className="relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2.5 transition-colors active:bg-mist/80"
         >
           <MenuIcon size={20} strokeWidth={1.9} className="text-muted" />
-          <span className="text-[9.5px] leading-none text-muted" style={{ fontWeight: 550 }}>
+          <span className="text-[10px] leading-none text-muted" style={{ fontWeight: 550 }}>
             {t('nav.menu')}
           </span>
         </button>

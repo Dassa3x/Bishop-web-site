@@ -75,7 +75,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => navigate({ name: 'home' })}
-            className="rounded-lg transition-transform active:scale-95"
+            className="rounded-lg p-1.5 transition-transform active:scale-95"
             aria-label={site.brand}
           >
             <Logo size={36} />
@@ -111,7 +111,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="grid h-10 w-10 place-items-center rounded-full border border-line bg-white text-ink transition-transform active:scale-95 xl:hidden"
+              className="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink transition-transform active:scale-95 xl:hidden"
               aria-label="Open menu"
               aria-expanded={menuOpen}
             >
@@ -151,7 +151,7 @@ function MobileMenu() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`absolute inset-x-0 top-0 max-h-dvh origin-top overflow-y-auto overscroll-contain rounded-b-[26px] bg-white p-5 pb-7 shadow-2xl transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute inset-x-0 top-0 max-h-dvh origin-top overflow-y-auto overscroll-contain rounded-b-[26px] bg-white p-5 pb-7 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           menuOpen ? 'translate-y-0' : '-translate-y-full'
         }`}
       >
@@ -160,7 +160,7 @@ function MobileMenu() {
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
-            className="grid h-10 w-10 place-items-center rounded-full bg-mist text-ink active:scale-95"
+            className="grid h-11 w-11 place-items-center rounded-full bg-mist text-ink active:scale-95"
             aria-label={t('common.close')}
           >
             <X size={19} />
@@ -193,6 +193,10 @@ function MobileMenu() {
           })}
         </nav>
 
+        <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-5">
+          <span className="text-[12px] font-semibold uppercase tracking-wide text-muted">{t('lang.switch')}</span>
+          <LangToggle className="inline-flex" />
+        </div>
 
       </div>
     </div>

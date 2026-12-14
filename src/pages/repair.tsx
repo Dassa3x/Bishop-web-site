@@ -98,7 +98,7 @@ export default function RepairPage() {
                 {t('services.repairBody')}
               </p>
               <h1 className="mt-3 text-[30px] leading-[1.06] sm:text-[42px]">{t('repair.pageTitle')}</h1>
-              <p className="mt-3 max-w-[520px] text-[14px] leading-relaxed text-slate-body sm:text-[15.5px]">
+              <p className="mt-3 max-w-[520px] text-[15.5px] leading-relaxed text-slate-body">
                 {t('repair.pageLead')}
               </p>
 
@@ -130,7 +130,7 @@ export default function RepairPage() {
                   <Upload size={16} />
                 </span>
                 <div>
-                  <h2 className="text-[15.5px] leading-snug">{t('repair.bookTitle')}</h2>
+                  <h2 className="text-[18px] leading-snug sm:text-[15.5px]">{t('repair.bookTitle')}</h2>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-slate-body">{t('repair.bookBody')}</p>
                 </div>
               </div>
@@ -145,7 +145,7 @@ export default function RepairPage() {
                         type="button"
                         onClick={() => setDevice(type)}
                         aria-pressed={device === type}
-                        className="chip h-8 text-[11.5px]"
+                        className="chip h-8 text-[11.5px] sm:h-8"
                       >
                         {type}
                       </button>
@@ -153,7 +153,7 @@ export default function RepairPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                   <div>
                     <label className="label" htmlFor="r-brand">{lang === 'si' ? 'වෙළඳ නාමය' : 'Brand / model'}</label>
                     <input
@@ -246,8 +246,8 @@ export default function RepairPage() {
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-mint text-emerald-deep">
                     <fix.icon size={16} strokeWidth={2} />
                   </span>
-                  <h3 className="mt-3 text-[14px] leading-snug">{fix.title}</h3>
-                  <p className="mt-1 text-[12px] leading-relaxed text-slate-body">{fix.body}</p>
+                  <h3 className="mt-3 text-[18px] leading-snug sm:text-[14px]">{fix.title}</h3>
+                  <p className="mt-1 text-[14px] leading-relaxed text-slate-body sm:text-[12px]">{fix.body}</p>
                 </div>
               </Reveal>
             ))}
@@ -267,7 +267,7 @@ export default function RepairPage() {
                   key={row.label}
                   className={`flex items-center justify-between gap-3 px-4 py-3 ${i < prices.length - 1 ? 'border-b border-line/70' : ''}`}
                 >
-                  <span className="text-[13px] text-ink">{row.label}</span>
+                  <span className="text-[14px] text-ink sm:text-[13px]">{row.label}</span>
                   <span className="shrink-0 font-tabular text-[12.5px] text-emerald-deep" style={{ fontWeight: 650 }}>{row.value}</span>
                 </div>
               ))}
@@ -304,7 +304,7 @@ export default function RepairPage() {
       <section className="bg-white py-14 sm:py-20">
         <div className="wrap grid gap-6 lg:grid-cols-2">
           <div className="rounded-[20px] border border-[#cbe8db] bg-[linear-gradient(150deg,#f1fbf6,#ffffff)] p-5 sm:p-6">
-            <h2 className="text-[17px]">{t('repair.trustTitle')}</h2>
+            <h2 className="text-[20px] sm:text-[17px]">{t('repair.trustTitle')}</h2>
             <ul className="mt-4 space-y-2.5">
               {[t('repair.trust1'), t('repair.trust2'), t('repair.trust3'), t('repair.trust4')].map((item) => (
                 <li key={item} className="flex items-start gap-2 text-[12.5px] leading-relaxed text-slate-body">
@@ -318,7 +318,7 @@ export default function RepairPage() {
           </div>
 
           <div className="rounded-[20px] border border-line bg-white p-5 sm:p-6">
-            <h2 className="text-[17px]">{t('repair.hoursTitle')}</h2>
+            <h2 className="text-[20px] sm:text-[17px]">{t('repair.hoursTitle')}</h2>
             <p className="mt-2 text-[13px] text-slate-body">{lang === 'si' ? site.hoursSi : site.hoursEn}</p>
             <p className="mt-1 text-[12px] text-muted">{t('repair.walkIn')}</p>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -345,7 +345,7 @@ export default function RepairPage() {
 
         {/* compact FAQ */}
         <div className="wrap mt-8">
-          <h2 className="mb-3 text-[17px]">{lang === 'si' ? 'නිතර අසන ප්‍රශ්න' : 'Common questions'}</h2>
+          <h2 className="mb-3 text-[20px] sm:text-[17px]">{lang === 'si' ? 'නිතර අසන ප්‍රශ්න' : 'Common questions'}</h2>
           <div className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-white">
             {(lang === 'si'
               ? [
@@ -367,7 +367,7 @@ export default function RepairPage() {
                 className="flex w-full items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-mist/60"
               >
                 <span className="min-w-0">
-                  <span className="block text-[13px] text-ink" style={{ fontWeight: 620 }}>{q}</span>
+                  <span className="block text-[14.5px] text-ink" style={{ fontWeight: 620 }}>{q}</span>
                   <span
                     className="grid overflow-hidden text-[12px] leading-relaxed text-slate-body transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     style={{ gridTemplateRows: openPrice === i ? '1fr' : '0fr', opacity: openPrice === i ? 1 : 0 }}
