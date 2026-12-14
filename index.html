@@ -19,9 +19,142 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="/brand/og.jpg" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <style>
+      /* ---- static black one chess move overlay (fresh homepage load only) ---- */
+      #loader-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: #000000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.45s ease;
+        will-change: opacity;
+      }
+      #loader-overlay.loaded {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .loader-stage {
+        position: relative;
+        width: calc(var(--cell) * 2);
+        height: calc(var(--cell) * 2);
+        --cell: clamp(74px, 20vw, 104px);
+      }
+      .loader-square {
+        position: absolute;
+        width: var(--cell);
+        height: var(--cell);
+        background: rgba(255, 255, 255, 0.045);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10%;
+      }
+      .loader-square--lower-left { left: 0; bottom: 0; }
+      .loader-square--upper-right { right: 0; top: 0; }
+      .loader-bishop {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: clamp(96px, 25vw, 130px);
+        height: auto;
+        display: block;
+        transform: translate(-50%, -50%);
+        animation: loader-bishop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        will-change: transform;
+      }
+      @keyframes loader-bishop {
+        from { transform: translate(-50%, -50%) translate(calc(var(--cell) / -2), calc(var(--cell) / 2)); }
+        to   { transform: translate(-50%, -50%); }
+      }
+      .loader-wordmark {
+        position: absolute;
+        left: 50%;
+        top: calc(50% + clamp(62px, 14vw, 82px));
+        transform: translate(-50%, 0);
+        text-align: center;
+        line-height: 1;
+        opacity: 0;
+        animation: loader-wordmark 0.3s ease-out 0.33s forwards;
+        font-family: inherit;
+      }
+      .loader-name {
+        display: block;
+        font-size: clamp(16px, 4.2vw, 21px);
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #ffffff;
+      }
+      .loader-role {
+        display: block;
+        margin-top: 7px;
+        font-size: clamp(7px, 1.8vw, 8.5px);
+        font-weight: 600;
+        letter-spacing: 0.30em;
+        color: rgba(255, 255, 255, 0.55);
+      }
+      @keyframes loader-wordmark {
+        from { opacity: 0; transform: translate(-50%, 10px); }
+        to   { opacity: 1; transform: translate(-50%, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loader-overlay { transition: opacity 0.2s ease; }
+        .loader-bishop, .loader-wordmark { animation: none; }
+        .loader-wordmark { opacity: 1; transform: translate(-50%, 0); }
+      }
+    </style>
+
   </head>
   <body>
+    <div
+      id="loader-overlay"
+      aria-hidden="true"
+      role="presentation"
+    >
+      <div class="loader-stage">
+        <span class="loader-square loader-square--lower-left"></span>
+        <span class="loader-square loader-square--upper-right"></span>
+        <img
+          class="loader-bishop"
+          src="/brand/mark.webp"
+          alt=""
+          width="188"
+          height="184"
+          decoding="async"
+          draggable="false"
+        />
+        <div class="loader-wordmark">
+          <span class="loader-name">BISHOP</span>
+          <span class="loader-role">TECHNOLOGIES</span>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var overlay = document.getElementById('loader-overlay')
+        if (!overlay) return
+        var path = ''
+        try { path = (window.location.pathname || '/').replace(/\/+$/, '') || '/' } catch (e) {}
+        if (path !== '/') { overlay.remove(); return }
+        // The loader is for fresh navigations of the homepage only —
+        // a cached refresh is already ready, so skip it.
+        var navType = ''
+        try {
+          var entries = performance.getEntriesByType('navigation')
+          if (entries && entries[0]) navType = entries[0].type || ''
+        } catch (e) {}
+        if (navType && navType !== 'navigate' && navType !== 'prerender') { overlay.remove(); return }
+        var hide = function () {
+          if (!document.body.contains(overlay)) return
+          overlay.classList.add('loaded')
+          setTimeout(function () { overlay.remove() }, 520)
+        }
+        // safety net — never let the loader block access
+        setTimeout(hide, 6000)
+      })()
+    </script>
     <div id="root"></div>
+    <noscript><style>#loader-overlay{display:none!important}</style></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
