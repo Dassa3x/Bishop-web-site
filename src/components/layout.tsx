@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Mail, MapPin, Menu, Phone, X } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { site } from '../lib/i18n'
@@ -17,6 +17,9 @@ export function Header() {
   const { route, navigate, t, menuOpen, setMenuOpen } = useApp()
   const navClass = 'hidden items-center gap-1 xl:flex'
   const [scrolled, setScrolled] = useState(false)
+  const [headerHidden, setHeaderHidden] = useState(false)
+  const lastScrollY = useRef(0)
+  const isSoftware = route.name === 'software'
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -25,14 +28,47 @@ export function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // /software only — slide the top header out of view after a short
+  // downward scroll; it returns whenever the user scrolls back up.
+  useEffect(() => {
+    if (!isSoftware) {
+      setHeaderHidden(false)
+      lastScrollY.current = window.scrollY
+      return
+    }
+    lastScrollY.current = window.scrollY
+    setHeaderHidden(window.scrollY > 64)
+    const onHideScroll = () => {
+      const y = window.scrollY
+      const dy = y - lastScrollY.current
+      lastScrollY.current = y
+      if (dy > 5 && y > 64) setHeaderHidden(true)
+      else if (dy < -5 || y <= 64) setHeaderHidden(false)
+    }
+    window.addEventListener('scroll', onHideScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onHideScroll)
+  }, [isSoftware])
+
+  // expose the hidden state to the /software page (rail placement, clip band)
+  useEffect(() => {
+    const hidden = isSoftware && headerHidden
+    document.body.classList.toggle('site-header-hidden', hidden)
+    return () => document.body.classList.remove('site-header-hidden')
+  }, [isSoftware, headerHidden])
+
   const isActive = (path: string) =>
     (route.name === 'home' && path === '/') || (path !== '/' && route.name === path.slice(1))
 
   return (
     <>
       <header
-        className={`sticky top-0 z-50 transition-[box-shadow,background-color,border-color] duration-300 ${
-          scrolled ? 'border-b border-line/90 glass shadow-[0_8px_30px_-24px_rgba(19,34,31,.5)]' : 'border-b border-transparent bg-white'
+        data-site-header
+        className={`site-header sticky top-0 z-50 transition-[box-shadow,background-color,border-color,transform] duration-300 ${
+          headerHidden ? 'site-header--hidden ' : ''
+        }${
+          scrolled
+            ? 'border-b border-line/90 glass shadow-[0_8px_30px_-24px_rgba(19,34,31,.5)]'
+            : 'border-b border-transparent bg-white'
         }`}
       >
         <div className="wrap flex h-[66px] items-center justify-between gap-3 sm:h-[74px]">
