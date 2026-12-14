@@ -273,6 +273,17 @@ function AssemblyPill({ progress, reduced }: { progress: MotionValue<number>; re
    Forge grid — left cards, right sticky floating bishop
    ================================================================== */
 
+function readSafeAreaTop(): number {
+  if (typeof document === 'undefined') return 0
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:absolute;left:-9999px;top:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden;'
+  document.body.appendChild(probe)
+  const h = probe.offsetHeight
+  probe.remove()
+  return h
+}
+
 function ForgeSequence({ reduced }: { reduced: boolean }) {
   const { t } = useApp()
   const sequenceRef = useRef<HTMLDivElement | null>(null)
@@ -281,6 +292,13 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
   const particleLayerRef = useRef<SVGSVGElement | null>(null)
   const particleGroupRef = useRef<SVGGElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const railRef = useRef<HTMLDivElement | null>(null)
+  const clipBandRef = useRef<HTMLDivElement | null>(null)
+  const headerRef = useRef<HTMLElement | null>(null)
+  const safeAreaRef = useRef(0)
+  const headerHRef = useRef(66)
+  const railHRef = useRef(118)
+  const clipStuckRef = useRef(false)
 
   const { scrollYProgress } = useScroll({
     target: sequenceRef,
@@ -353,6 +371,84 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
     }
   }, [reduced, master, scrollYProgress])
 
+  /* Measure the real header + rail heights (never fixed rem values) and keep
+     the mobile clip band glued to the lower edge of the bishop area. */
+  useEffect(() => {
+    const rail = railRef.current
+    const sequence = sequenceRef.current
+    const clipBand = clipBandRef.current
+    if (!rail || !sequence || !clipBand) return
+    headerRef.current = document.querySelector('[data-site-header]')
+    safeAreaRef.current = readSafeAreaTop()
+
+    let lastHeaderH = -1
+    let lastRailH = -1
+
+    const syncVars = () => {
+      const headerH = headerRef.current?.offsetHeight ?? 0
+      if (headerH !== lastHeaderH) {
+        lastHeaderH = headerH
+        headerHRef.current = headerH
+        sequence.style.setProperty('--header-h', `${headerH}px`)
+      }
+      const railH = rail.offsetHeight
+      if (railH !== lastRailH) {
+        lastRailH = railH
+        railHRef.current = railH
+        sequence.style.setProperty('--rail-h', `${railH}px`)
+      }
+    }
+    syncVars()
+
+    const sync = () => {
+      safeAreaRef.current = readSafeAreaTop()
+      syncVars()
+    }
+    window.addEventListener('resize', sync)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncVars) : null
+    if (ro) {
+      ro.observe(rail)
+      if (headerRef.current) ro.observe(headerRef.current)
+    }
+
+    let stopped = false
+    let raf = 0
+    let lastPad = -1
+    let lastBandH = -1
+    const tick = () => {
+      raf = 0
+      if (stopped) return
+      if (window.matchMedia('(max-width: 767px)').matches) {
+        const r = rail.getBoundingClientRect()
+        const hidden = document.body.classList.contains('site-header-hidden')
+        const stuckTop = hidden ? Math.max(safeAreaRef.current, 8) : headerHRef.current + 8
+        if (!clipStuckRef.current && r.top <= stuckTop + 3) clipStuckRef.current = true
+        if (clipStuckRef.current && r.top > stuckTop + 240) clipStuckRef.current = false
+        const stuck = clipStuckRef.current
+        const pad = stuck ? Math.max(0, r.top) : 0
+        const h = Math.max(0, pad + r.height)
+        if (pad !== lastPad) {
+          lastPad = pad
+          clipBand.style.top = pad > 0 ? `${-pad}px` : '0px'
+        }
+        if (h !== lastBandH) {
+          lastBandH = h
+          clipBand.style.height = h > 0 ? `${h}px` : '0px'
+        }
+      }
+      if (!stopped) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+
+    return () => {
+      stopped = true
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('resize', sync)
+      ro?.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <div ref={sequenceRef} className="forge-sequence" aria-label={t('software.heroServices')}>
       <Hero bandRef={bandRef} />
@@ -387,7 +483,10 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
         </div>
 
         {/* right rail — background-free floating bishop + live pill */}
-        <div className="forge-rail">
+        <div className="forge-rail" ref={railRef}>
+          {/* mobile clip band — opaque paper strip masking card content at the
+              lower edge of the bishop area; hidden on desktop (display:none) */}
+          <div ref={clipBandRef} className="forge-clip-band" aria-hidden="true" />
           <div className="forge-rail-inner">
             <div className="forge-artwork">
               <div className="forge-ambient" aria-hidden="true" />

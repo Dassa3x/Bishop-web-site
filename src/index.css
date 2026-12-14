@@ -653,7 +653,13 @@ html[lang="si"] .forge-hero-description {
     0 18px 42px -18px rgba(5, 150, 105, 0.38);
 }
 @media (max-width: 767px) {
-  .forge-card { scroll-margin-top: 18.5rem; }
+  /* measured offsets (--header-h/--rail-h set by the page) — never fixed rem */
+  .forge-card {
+    scroll-margin-top: calc(var(--header-h, 74px) + 0.55rem + var(--rail-h, 118px) + 0.45rem);
+  }
+  body.site-header-hidden .forge-card {
+    scroll-margin-top: calc(max(env(safe-area-inset-top), 0.5rem) + var(--rail-h, 118px) + 0.45rem);
+  }
 }
 @media (min-width: 640px) {
   .forge-card { padding: 1.45rem 1.6rem 1.55rem; }
@@ -901,7 +907,10 @@ html[lang="si"] .forge-hero-description {
     top: 5.5rem;
     max-height: calc(100vh - 6.4rem);
     justify-items: center;
+    transition: top 0.35s var(--ease-out-quint);
   }
+  /* header slid out (/software): run the rail up into the freed space */
+  body.site-header-hidden .forge-rail-inner { top: 0.45rem; max-height: calc(100vh - 1.3rem); }
 }
 
 .forge-figure {
@@ -987,35 +996,76 @@ html[lang="si"] .forge-hero-description {
 .forge-pill-pct { color: var(--color-emerald-deep); font-weight: 780; }
 
 
-/* --- mobile (<768px): compact dedicated space above the cards ---
-   The bishop artwork + live pill get their own bounded sticky band above the
-   cards (cards flow normally underneath, so their text and links stay readable
-   and tappable). Overrides must come after the base .forge-rail/.forge-figure/
-   .forge-pill rules below. */
+/* --- clip band base: hidden everywhere; the mobile rules below enable it. */
+.forge-clip-band { display: none; }
+
+/* --- mobile (<768px): compact floating bishop — NO dedicated box ---
+   The rail is transparent (no background, border, shadow or radius): the
+   compact bishop and its live pill float above the cards. Card content is
+   clipped at the lower edge of the bishop area by .forge-clip-band — card
+   headings, text and links never show through or sit under the animation.
+   Positions/margins come from the measured --header-h/--rail-h custom
+   properties the page sets — never fixed rem values. */
 @media (max-width: 767px) {
   .forge-rail {
-    top: 4.35rem;
+    top: calc(var(--header-h, 74px) + 0.5rem);
     z-index: 25;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid var(--color-line);
-    border-radius: 18px;
-    box-shadow: 0 18px 36px -30px rgba(19, 34, 31, 0.55);
-    padding: 0.5rem 0.65rem 0.6rem;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    transition: top 0.35s var(--ease-out-quint);
   }
-  .forge-rail-inner { gap: 0.38rem; }
-  .forge-figure { max-width: 170px; height: 156px; }
-  .forge-tick { font-size: 0.62rem; }
-  .forge-pill { padding: 0.3rem 0.62rem 0.42rem; font-size: 0.56rem; gap: 0.34rem; max-width: 100%; }
+  /* header slid out (/software): run the rail up into the freed space */
+  body.site-header-hidden .forge-rail {
+    top: max(env(safe-area-inset-top), 0.5rem);
+  }
+  .forge-rail-inner { gap: 0.35rem; }
+  .forge-figure { width: 100%; max-width: 82px; height: 92px; }
+  .forge-tick { font-size: 0.56rem; }
+  .forge-pill { padding: 0.3rem 0.6rem 0.4rem; font-size: 0.55rem; gap: 0.32rem; max-width: 100%; }
   .forge-pill-dot { width: 7px; height: 7px; }
-  .forge-pill-stage { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+  .forge-pill-stage { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%; }
+  .forge-clip-band {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 0;
+    background: var(--color-paper);
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+/* shorter phones */
+@media (max-width: 767px) and (max-height: 720px) {
+  .forge-figure { max-width: 70px; height: 78px; }
+  .forge-pill { font-size: 0.54rem; padding: 0.28rem 0.55rem 0.37rem; }
+  .forge-rail-inner { gap: 0.32rem; }
+}
+/* very short phones */
+@media (max-width: 767px) and (max-height: 620px) {
+  .forge-figure { max-width: 60px; height: 68px; }
+  .forge-pill { font-size: 0.52rem; padding: 0.26rem 0.5rem 0.36rem; }
+  .forge-rail-inner { gap: 0.3rem; }
 }
 
+/* --- clip band (mobile only): opaque paper strip that masks card content
+   above the lower edge of the bishop area — invisible on desktop --- */
 /* --- ambient drifting particles (SVG) --- */
 @keyframes forge-drift {
   0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.3; }
   50% { transform: translate3d(var(--drift-x, 8px), var(--drift-y, -12px), 0); opacity: 0.85; }
 }
 .forge-drift { animation: forge-drift 6s ease-in-out infinite; }
+
+/* --- top header slide-out (/software): same sticky header, no layout shift --- */
+.site-header--hidden {
+  transform: translateY(-100%);
+  pointer-events: none;
+}
 
 /* --- reduced motion --- */
 @media (prefers-reduced-motion: reduce) {
