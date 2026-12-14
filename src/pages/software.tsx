@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Check,
+  ChevronDown,
   Globe2,
   Layers,
   ShieldCheck,
@@ -269,6 +270,95 @@ function AssemblyPill({ progress, reduced }: { progress: MotionValue<number>; re
   )
 }
 
+/* ------------------------------------------------------------------
+   Phones — normal-flow centered bishop above an expandable service list
+   ------------------------------------------------------------------ */
+
+/** Tracks the <768px breakpoint. SSR renders desktop (mobile layout swaps in on hydration). */
+function useMobile(): boolean {
+  const [matches, setMatches] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches,
+  )
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)')
+    const handler = () => setMatches(media.matches)
+    handler()
+    media.addEventListener('change', handler)
+    return () => media.removeEventListener('change', handler)
+  }, [])
+  return matches
+}
+
+function MobileServiceRow({
+  stage,
+  open,
+  onToggle,
+  t,
+}: {
+  stage: (typeof STAGES)[number]
+  open: boolean
+  onToggle: () => void
+  t: (key: DictKey) => string
+}) {
+  const Icon = stage.icon
+  return (
+    <div className="forge-row" data-open={open ? 'true' : 'false'}>
+      <button
+        type="button"
+        className="forge-row-trigger"
+        id={`forge-row-${stage.n}`}
+        aria-expanded={open}
+        aria-controls={`forge-row-panel-${stage.n}`}
+        onClick={onToggle}
+      >
+        <span className="forge-row-icon" aria-hidden="true">
+          <Icon size={17} strokeWidth={1.9} />
+        </span>
+        <span className="forge-row-title">{t(stage.primary)}</span>
+        <span className="forge-row-chevron" aria-hidden="true">
+          <ChevronDown size={18} strokeWidth={2.2} />
+        </span>
+      </button>
+      <div
+        id={`forge-row-panel-${stage.n}`}
+        role="region"
+        aria-labelledby={`forge-row-${stage.n}`}
+        className="forge-row-panel"
+        data-open={open ? 'true' : 'false'}
+      >
+        <div className="forge-row-panel-inner">
+          <div className="forge-row-content">
+            <p className="forge-row-body">{t(stage.body)}</p>
+            <ul className="forge-row-points">
+              {stage.points.map((key) => (
+                <li key={key}>
+                  <Check size={12} strokeWidth={3.4} aria-hidden="true" />
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ul>
+            {stage.n === 5 && (
+              <p className="forge-warranty">
+                <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-deep" aria-hidden="true" />
+                <span>{t('software.warrantyNote')}</span>
+              </p>
+            )}
+            <a
+              href={waLink(t('software.ctaWhatsapp'))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-whatsapp btn-sm forge-row-cta"
+            >
+              <WhatsAppIcon size={16} />
+              <span>{t('software.ctaButton')}</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* ==================================================================
    Forge grid — left cards, right sticky floating bishop
    ================================================================== */
@@ -286,6 +376,10 @@ function readSafeAreaTop(): number {
 
 function ForgeSequence({ reduced }: { reduced: boolean }) {
   const { t } = useApp()
+  const isMobile = useMobile()
+  const [openIndex, setOpenIndex] = useState(0)
+  const openIndexRef = useRef(0)
+  openIndexRef.current = openIndex
   const sequenceRef = useRef<HTMLDivElement | null>(null)
   const cardsRef = useRef<HTMLDivElement | null>(null)
   const bandRef = useRef<HTMLDivElement | null>(null)
@@ -351,9 +445,17 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
         }
       } else {
         const dt = lastTime === null ? 16 : Math.min(64, now - lastTime)
-        const sp = scrollYProgress.get()
-        const base = stuck
-        const target = base + (1 - base) * sp
+        const isMobileView = window.matchMedia('(max-width: 767px)').matches
+        let target: number
+        if (isMobileView) {
+          // Phones — the bishop advances/rewinds to the open service's stage
+          const open = openIndexRef.current
+          target = open < 0 ? 0 : (open + 1) * 0.2
+        } else {
+          const sp = scrollYProgress.get()
+          const base = stuck
+          target = base + (1 - base) * sp
+        }
         const cur = master.get()
         const ratio = Math.min(1, Math.max(0, dt / 16.7))
         const factor = 1 - Math.pow(1 - 0.16, ratio)
@@ -448,6 +550,39 @@ function ForgeSequence({ reduced }: { reduced: boolean }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const handleMobileToggle = (i: number) => {
+    setOpenIndex((prev) => (prev === i ? -1 : i))
+  }
+
+  if (isMobile) {
+    /* ------- phones — normal-flow Bishop above an expandable service list ------- */
+    return (
+      <div ref={sequenceRef} className="forge-sequence forge-sequence-mobile" aria-label={t('software.heroServices')}>
+        <Hero bandRef={bandRef} />
+        <div className="forge-mobile-figure" aria-hidden="false">
+          <div className="forge-mobile-figure-inner">
+            <BishopAssembly progress={master} ariaLabel={t('software.figureLabel')} canvasRef={canvasRef} />
+          </div>
+        </div>
+        <div className="forge-mobile-services">
+          <h2 className="forge-mobile-services-title">{t('software.heroServices')}</h2>
+          <div className="forge-rows">
+            {STAGES.map((stage, i) => (
+              <MobileServiceRow
+                key={stage.n}
+                stage={stage}
+                open={openIndex === i}
+                onToggle={() => handleMobileToggle(i)}
+                t={t}
+              />
+            ))}
+          </div>
+        </div>
+        <ContactCtaSection />
+      </div>
+    )
+  }
 
   return (
     <div ref={sequenceRef} className="forge-sequence" aria-label={t('software.heroServices')}>

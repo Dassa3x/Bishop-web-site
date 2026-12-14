@@ -1124,3 +1124,158 @@ html[lang="si"] .forge-hero-description {
   .forge-points { font-size: 0.88rem; }
   .forge-warranty { font-size: 0.87rem; line-height: 1.55; }
 }
+
+/* ===========================================================================
+   Mobile /software rework (<768px) — prominent centered Bishop above an
+   expandable service list. Scoped to phones; desktop is untouched.
+   =========================================================================== */
+@media (max-width: 767px) {
+  .forge-sequence-mobile {
+    padding-top: 0.1rem;
+    padding-bottom: 2.75rem;
+  }
+  .forge-sequence-mobile .forge-hero { padding-top: 0.4rem; }
+  /* the particle band is an empty spacer without the particle layer — hide it */
+  .forge-sequence-mobile .forge-particle-band { display: none; }
+
+  /* --- Bishop figure — normal flow, centered, no box/border/shadow --- */
+  .forge-mobile-figure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.9rem 0 0.55rem;
+  }
+  .forge-mobile-figure-inner {
+    width: min(84vw, 272px, calc(46vh * 0.75));
+    aspect-ratio: 3 / 4;
+    position: relative;
+  }
+  .forge-mobile-figure-inner canvas.forge-figure {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  /* --- Services heading + accordion rows --- */
+  .forge-mobile-services { padding: 0.1rem 0 0.4rem; }
+  .forge-mobile-services-title {
+    font-size: clamp(1.05rem, 5vw, 1.2rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    margin: 0 0 0.6rem;
+  }
+  .forge-rows { border-top: 1px solid rgba(15, 23, 42, 0.14); }
+  .forge-row { border-bottom: 1px solid rgba(15, 23, 42, 0.14); }
+  .forge-row-trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.8rem 0.1rem;
+    background: transparent;
+    border: 0;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+    color: var(--color-ink);
+  }
+  .forge-row-trigger:focus-visible {
+    outline: 2px solid #059669;
+    outline-offset: 2px;
+  }
+  .forge-row-icon {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 0.65rem;
+    background: rgba(5, 150, 105, 0.12);
+    color: #047857;
+  }
+  .forge-row-title {
+    flex: 1 1 auto;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    min-width: 0;
+  }
+  .forge-row-chevron {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    transition: transform 0.28s var(--ease-out-quint), color 0.2s ease;
+  }
+  .forge-row[data-open="true"] .forge-row-chevron {
+    transform: rotate(180deg);
+    color: #047857;
+  }
+  .forge-row-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s var(--ease-out-quint);
+  }
+  .forge-row[data-open="true"] .forge-row-panel { grid-template-rows: 1fr; }
+  .forge-row-panel-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+  .forge-row-content {
+    padding: 0.05rem 0.1rem 1rem;
+  }
+  .forge-row-body {
+    font-size: 0.93rem;
+    line-height: 1.62;
+    color: var(--color-muted);
+    margin: 0;
+  }
+  .forge-row-points {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    margin: 0.65rem 0 0;
+    padding: 0;
+  }
+  .forge-row-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--color-ink);
+  }
+  .forge-row-points svg {
+    flex: 0 0 auto;
+    margin-top: 0.18rem;
+    color: #059669;
+  }
+  .forge-row-content .forge-warranty {
+    margin-top: 0.7rem;
+    font-size: 0.85rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .forge-row-panel { transition: none; }
+    .forge-row-chevron { transition: none; }
+  }
+}
+
+/* Row WhatsApp CTA — phones only (desktop rows don't exist) */
+@media (max-width: 767px) {
+  .forge-row-cta {
+    margin-top: 0.8rem;
+    min-height: 44px;
+    width: 100%;
+    justify-content: center;
+    font-size: 0.9rem;
+    gap: 0.5rem;
+  }
+}
