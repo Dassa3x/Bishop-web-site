@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppProvider, useApp } from './lib/store'
+import { warmRoute } from './lib/warm-route'
 import { Footer, Header } from './components/layout'
 import { BottomNav } from './components/bottom-nav'
 import { WhatsAppIcon, waLink } from './components/brand'
@@ -46,6 +47,46 @@ function NotFound() {
 function Router() {
   const { route } = useApp()
 
+  // ---- homepage boot loading screen -------------------------------------
+  // The static black overlay (in index.html) shows on the initial homepage
+  // load only. It is hidden the moment this app paints and the homepage is
+  // ready — the logo animation must never delay access. The homepage mounts
+  // at the same moment so its intro starts as the screen fades away.
+  const bootRoute = useRef(route).current
+  const isHomeBoot = bootRoute.name === 'home' && typeof window !== 'undefined' && typeof document !== 'undefined'
+  const [gateOpen, setGateOpen] = useState(() => !isHomeBoot)
+
+  useEffect(() => {
+    if (!isHomeBoot) return
+    const overlay = document.getElementById('loader-overlay')
+    if (!overlay) { setGateOpen(true); return }
+    let alive = true
+    let timer = 0
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!alive) return
+      setGateOpen(true)
+      overlay.classList.add('loaded')
+      timer = window.setTimeout(() => { try { overlay.remove() } catch { /* already gone */ } }, 520)
+    }))
+    return () => { alive = false; cancelAnimationFrame(raf); window.clearTimeout(timer) }
+  }, [isHomeBoot])
+
+  // Warm the Software chunk after Home is ready (not before) so a
+  // Home→Software navigation doesn't wait on a fresh module fetch.
+  useEffect(() => {
+    if (route.name !== 'home') return
+    let cancelled = false
+    const run = () => { if (!cancelled) warmRoute('software') }
+    const ric = (window as { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number }).requestIdleCallback
+    let id = 0
+    if (ric) {
+      id = ric(run, { timeout: 1500 })
+      return () => { cancelled = true; (window as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id) }
+    }
+    id = window.setTimeout(run, 1200)
+    return () => { cancelled = true; window.clearTimeout(id) }
+  }, [route.name])
+
   useEffect(() => {
     const titles: Record<string, string> = {
       home: 'Bishop Technologies · PC Repairs, Hardware & Custom Software',
@@ -64,7 +105,9 @@ function Router() {
   const page = (() => {
     switch (route.name) {
       case 'home':
-        return <HomePage />
+        // Only mount once the boot screen is peeling away — the homepage
+        // intro starts as the black screen fades away.
+        return gateOpen ? <HomePage /> : <div className="min-h-[70vh]" aria-hidden="true" />
       case 'track':
         return <TrackPage initialRef={route.ref} />
       case 'store':

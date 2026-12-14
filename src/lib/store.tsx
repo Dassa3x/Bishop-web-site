@@ -11,6 +11,7 @@ import {
 import { dict } from './i18n'
 import type { DictKey } from './i18n'
 import { fetchSite, pulseFromJobs } from './api'
+import { warmRoute } from './warm-route'
 import type { TrackingTicket } from './tracking-model'
 import type { Lang, Product, Project, Pulse } from './types'
 
@@ -141,6 +142,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const navigate = useCallback((next: Route | string, opts?: { replace?: boolean; ref?: string; hash?: string }) => {
     let target: Route = typeof next === 'string' ? parsePath(next) : next
     if (opts?.hash) target = { ...target, hash: opts.hash } as Route
+    // Kick off the destination page's chunk before the route swaps — on
+    // cold loads this is the single biggest lever for a snappy transition.
+    warmRoute(target.name)
     let path = routeToPath(target)
     if (opts?.ref && target.name === 'track') {
       target = { name: 'track', ref: opts.ref }
