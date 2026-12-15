@@ -80,26 +80,6 @@ function createCatalog(db, demo) {
   const remove = db.prepare("DELETE FROM catalog WHERE kind = 'product' AND id = ?")
   return {
     products: () => list.all('product').map(row => JSON.parse(row.payload)),
-    games: () => list.all('game').map(row => JSON.parse(row.payload)),
-    saveGame: (draft, id) => {
-      const numberOrNull = value => value === null || value === '' || value === undefined ? null : Number(value)
-      const priceLKR = numberOrNull(draft.priceLKR)
-      if (priceLKR !== null && (!Number.isFinite(priceLKR) || priceLKR < 0)) throw new HttpError(400, 'Enter a valid game price.')
-      const game = {
-        id, name: textField(draft.name, 160, 'game name', true),
-        description: textField(draft.description, 4000, 'description'),
-        size: textField(draft.size, 100, 'game size'), priceLKR: priceLKR === null ? null : Math.round(priceLKR),
-        image_url: textField(draft.image_url ?? '', 2000, 'cover image') || null,
-        imageAlt: textField(draft.imageAlt ?? '', 240, 'image description'),
-        minimumRequirements: textField(draft.minimumRequirements ?? '', 3000, 'minimum requirements'),
-        recommendedRequirements: textField(draft.recommendedRequirements ?? '', 3000, 'recommended requirements'),
-        installationInfo: textField(draft.installationInfo ?? '', 2000, 'installation information'),
-        published: draft.published === true, updated_at: new Date().toISOString(),
-      }
-      if (game.image_url && !/^https?:\/\//i.test(game.image_url) && !/^\/(?!\/)/.test(game.image_url)) throw new HttpError(400, 'Enter a valid cover image link.')
-      upsert.run('game', id, JSON.stringify(game)); return game
-    },
-    removeGame: id => db.prepare("DELETE FROM catalog WHERE kind = 'game' AND id = ?").run(id),
     portfolio: () => list.all('project').map(row => JSON.parse(row.payload)).filter(item => item.published).sort((a, b) => a.sort - b.sort),
     removeProduct: id => remove.run(id),
     saveProduct: (draft, id) => {
@@ -117,7 +97,7 @@ function createCatalog(db, demo) {
         name_si: textField(draft.name_si ?? '', 160, 'product name'),
         sku: textField(draft.sku, 80, 'SKU'),
         department: textField(draft.department ?? '', 120, 'department'),
-        detail: textField(draft.detail ?? '', 500, 'product details'),
+        detail: textField(draft.detail ?? '', 4000, 'product details'),
         imageAlt: textField(draft.imageAlt ?? '', 240, 'image description'),
         priceLKR: draft.priceLKR === null ? null : Math.max(0, Math.round(draft.priceLKR ?? draft.price)),
         priceStatus: ['draft', 'on_request', 'approved'].includes(draft.priceStatus) ? draft.priceStatus : 'approved',
@@ -205,8 +185,7 @@ export function createWebsiteApi(env = process.env) {
         .filter(item => item.published && (catalogReviewPreview || (item.priceStatus !== 'draft' && (item.priceStatus !== 'approved' || item.priceLKR !== null))))
         .map(({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }) =>
           ({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }))
-      const publicGames = catalog.games().filter(game => game.published).map(({ id, name, description, size, priceLKR, image_url, imageAlt, minimumRequirements, recommendedRequirements, installationInfo, published, updated_at }) => ({ id, name, description, size, priceLKR, image_url, imageAlt, minimumRequirements, recommendedRequirements, installationInfo, published, updated_at }))
-      return json(response, { tickets: tickets.board(), products: publicProducts, games: publicGames, projects: catalog.portfolio(), demo })
+      return json(response, { tickets: tickets.board(), products: publicProducts, projects: catalog.portfolio(), demo })
     }
     if (method === 'GET' && pathname === '/api/tracking') {
       return json(response, tickets.lookup(url.searchParams.get('ref') ?? ''))
@@ -241,7 +220,6 @@ export function createWebsiteApi(env = process.env) {
       if (!signedIn(request)) throw new HttpError(401, 'Sign in to access staff records.')
       if (method === 'GET' && pathname === '/api/admin/tickets') return json(response, tickets.all())
       if (method === 'GET' && pathname === '/api/admin/products') return json(response, catalog.products())
-      if (method === 'GET' && pathname === '/api/admin/games') return json(response, catalog.games())
       if (method === 'POST' && pathname === '/api/admin/uploads') {
         const upload = await readBody(request, 7_000_000)
         const formats = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }
@@ -260,9 +238,6 @@ export function createWebsiteApi(env = process.env) {
       if (method === 'POST' && pathname === '/api/admin/tickets') return json(response, tickets.save(await readBody(request)), 201)
       const ticket = pathname.match(/^\/api\/admin\/tickets\/([a-z0-9-]{1,80})$/i)
       if (method === 'PUT' && ticket) return json(response, tickets.save(await readBody(request), ticket[1]))
-      const game = pathname.match(/^\/api\/admin\/games\/([a-z0-9-]{1,80})$/i)
-      if (method === 'PUT' && game) return json(response, catalog.saveGame(await readBody(request), game[1]))
-      if (method === 'DELETE' && game) { catalog.removeGame(game[1]); return json(response, {}) }
       const product = pathname.match(/^\/api\/admin\/products\/([a-z0-9-]{1,80})$/i)
       if (method === 'PUT' && product) return json(response, catalog.saveProduct(await readBody(request), product[1]))
       if (method === 'DELETE' && product) {
