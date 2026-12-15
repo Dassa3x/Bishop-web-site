@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { mkdtemp, rmdir, unlink } from 'node:fs/promises'
+import { mkdtemp, rm, rmdir, unlink } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -146,6 +147,34 @@ test('catalog visibility requires price review and public payload omits internal
     assert(!Object.hasOwn(visible, 'priceBasis'))
     assert.equal((await app.request('/admin/uploads', 'POST', { type: 'image/gif', data: 'R0lGODlh' }, cookie)).status, 400)
   } finally { await app.close() }
+})
+
+test('catalog import replaces only legacy sample cards and stays idempotent', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'bishop-catalog-import-'))
+  const database = join(directory, 'catalog.sqlite')
+  const db = new DatabaseSync(database)
+  db.exec('CREATE TABLE catalog (kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (kind, id))')
+  const insert = db.prepare('INSERT INTO catalog (kind,id,payload) VALUES (?,?,?)')
+  for (let i = 1; i <= 16; i++) insert.run('product', 's' + i, JSON.stringify({ id: 's' + i, sku: 'OLD-' + i, published: true }))
+  insert.run('product', 'owner-managed', JSON.stringify({ id: 'owner-managed', sku: 'OWNER-001', name: 'Keep me' }))
+  db.close()
+  const runImport = () => spawnSync(process.execPath, ['scripts/import-catalog.mjs'], { cwd: process.cwd(), env: { ...process.env, BISHOP_DB_PATH: database }, encoding: 'utf8' })
+  try {
+    const first = runImport()
+    assert.equal(first.status, 0, first.stderr)
+    const inspect = new DatabaseSync(database)
+    let rows = inspect.prepare("SELECT id,payload FROM catalog WHERE kind='product'").all()
+    assert.equal(rows.length, 77)
+    assert(rows.some(row => row.id === 'owner-managed'))
+    assert(!rows.some(row => /^s(?:[1-9]|1[0-6])$/.test(row.id)))
+    assert.equal(rows.filter(row => JSON.parse(row.payload).sku?.startsWith('BT-')).length, 76)
+    inspect.close()
+    const second = runImport()
+    assert.equal(second.status, 0, second.stderr)
+    const repeat = new DatabaseSync(database)
+    assert.equal(repeat.prepare("SELECT count(*) AS n FROM catalog WHERE kind='product'").get().n, 77)
+    repeat.close()
+  } finally { await rm(directory, { recursive: true, force: true }) }
 })
 
 test('service workflows match the public dashboard columns', () => {

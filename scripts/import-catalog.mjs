@@ -25,8 +25,14 @@ try {
   const insert = db.prepare('INSERT INTO catalog (kind, id, payload) VALUES (?, ?, ?)')
   let inserted = 0
   let alreadyPresent = 0
+  let removedLegacyDemo = 0
   db.exec('BEGIN IMMEDIATE')
   try {
+    // Remove only the known deterministic sample cards from the old catalog seed.
+    // Real products use owner-managed IDs/SKUs and remain untouched by this cleanup.
+    const placeholders = Array.from({ length: 16 }, (_, index) => `'s${index + 1}'`).join(',')
+    const cleanup = db.prepare(`DELETE FROM catalog WHERE kind = 'product' AND id IN (${placeholders})`).run()
+    removedLegacyDemo = Number(cleanup.changes)
     for (const input of products) {
       const prior = bySku.get(input.sku)
       if (prior) { alreadyPresent++; continue }
@@ -48,6 +54,6 @@ try {
     }
     db.exec('COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
-  console.log(`Catalog import: ${inserted} inserted, ${alreadyPresent} existing SKU rows left untouched; source totals ${products.length} SKUs / ${products.reduce((sum, item) => sum + item.stock, 0)} units.`)
+  console.log(`Catalog import: ${inserted} inserted, ${alreadyPresent} existing SKU rows left untouched, ${removedLegacyDemo} old sample cards removed; source totals ${products.length} SKUs / ${products.reduce((sum, item) => sum + item.stock, 0)} units.`)
   console.log('New rows are unpublished. Draft estimates require admin review before a price can be approved and published.')
 } finally { db.close() }
