@@ -234,11 +234,12 @@
     "priceStatus": "draft",
     "priceBasis": "Draft estimate – not verified",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-069.png",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": null,
     "referencePageUrl": null,
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20AC56%20Type-C%20to%20Lightning"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20AC56%20Type-C%20to%20Lightning",
+    "imageAlt": "ASPOR AC56 USB-C to Lightning 27W cable"
   },
   {
     "sku": "BT-070",
@@ -251,11 +252,12 @@
     "priceStatus": "draft",
     "priceBasis": "Model listing",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-070.png",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": null,
     "referencePageUrl": null,
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=VEN-DENS%20VD-DCM01%20USB%20to%20Micro%20USB"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=VEN-DENS%20VD-DCM01%20USB%20to%20Micro%20USB",
+    "imageAlt": "VEN-DENS VD-DCM01 USB-A to Micro USB cable"
   },
   {
     "sku": "BT-071",
@@ -268,11 +270,12 @@
     "priceStatus": "draft",
     "priceBasis": "Draft estimate – not verified",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-071.jpg",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": null,
     "referencePageUrl": null,
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=VEN-DENS%20VD-DCM02%20USB%20to%20Lightning"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=VEN-DENS%20VD-DCM02%20USB%20to%20Lightning",
+    "imageAlt": "VEN-DENS VD-DCM02 USB-A to Lightning cable"
   },
   {
     "sku": "BT-072",

@@ -188,7 +188,7 @@ test('catalog import replaces only legacy sample cards and stays idempotent', as
     assert.equal(matchedPayload.priceLKR, 777)
     assert.equal(matchedPayload.image_url, '/catalog/BT-066.webp')
     assert.equal(rows.filter(row => JSON.parse(row.payload).sku?.startsWith('BT-')).length, 76)
-    assert.equal(rows.filter(row => JSON.parse(row.payload).image_url).length, 7)
+    assert.equal(rows.filter(row => JSON.parse(row.payload).image_url).length, 10)
     inspect.close()
     const second = runImport()
     assert.equal(second.status, 0, second.stderr)
