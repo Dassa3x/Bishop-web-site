@@ -159,6 +159,16 @@ export async function currentCloudAdmin() {
 
 export const cloudSignOut = async () => { if (supabase) await supabase.auth.signOut() }
 
+/** Current staff access token, forwarded to /api/admin/* so Postgres RLS authorizes writes. */
+export async function cloudAccessToken(): Promise<string> {
+  if (!supabase) throw new Error('Supabase is not configured.')
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw error
+  const token = data.session?.access_token
+  if (!token) throw new Error('Sign in again to continue.')
+  return token
+}
+
 export async function cloudAdminList<T = any>(table: string, order = 'updated_at') {
   if (!supabase) throw new Error('Supabase is not configured.')
   const { data, error } = await supabase.from(table).select('*').order(order, { ascending: false })

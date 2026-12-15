@@ -1,14 +1,25 @@
 import type { Product, Project, Pulse } from './types'
 import type { AdminTrackingTicket, PrivateTrackingTicket, TicketDraft, TrackingTicket } from './tracking-model'
-import { cloudTrackingLookup, supabaseConfigured } from './supabase'
+import { cloudTrackingLookup, supabaseConfigured, type CatalogGame } from './supabase'
 
-type SiteSnapshot = { tickets: TrackingTicket[]; products: Product[]; projects: Project[]; demo: boolean }
+export type SiteSnapshot = {
+  tickets: TrackingTicket[]
+  products: Product[]
+  projects: Project[]
+  demo: boolean
+  games?: CatalogGame[]
+  pulse?: Pulse | null
+}
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message)
   }
 }
+
+/** True when the request reached a static host that has no /api Function behind it. */
+export const isMissingApi = (error: unknown) =>
+  error instanceof ApiError && error.status === 503 && error.message === 'The website service is temporarily unavailable.'
 
 async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(12_000)
@@ -51,6 +62,38 @@ export const adminListProducts = () => api<Product[]>('/admin/products')
 export const adminSaveProduct = (product: Product) => api<Product>('/admin/products/' + encodeURIComponent(product.id), 'PUT', product)
 export const adminDeleteProduct = (id: string) => api('/admin/products/' + encodeURIComponent(id), 'DELETE')
 export const adminUploadProductImage = (type: string, data: string) => api<{ image_url: string }>('/admin/uploads', 'POST', { type, data })
+
+/* --------------------- Supabase catalog via /api (Pages Function) --------------------- */
+
+export type CloudProductRecord = Record<string, unknown>
+
+async function staffApi<T>(token: string, path: string, method = 'GET', body?: unknown): Promise<T> {
+  const timeout = AbortSignal.timeout(15_000)
+  const response = await fetch('/api' + path, {
+    method,
+    cache: 'no-store',
+    signal: timeout,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new ApiError(503, 'The website service is temporarily unavailable.')
+  }
+  const data = await response.json()
+  if (!response.ok) throw new ApiError(response.status, data.error || 'The catalog service is temporarily unavailable.')
+  return data as T
+}
+
+export const cloudAdminListProducts = (token: string) => staffApi<CloudProductRecord[]>(token, '/admin/products')
+export const cloudAdminCreateProduct = (token: string, input: CloudProductRecord) =>
+  staffApi<CloudProductRecord>(token, '/admin/products', 'POST', input)
+export const cloudAdminUpdateProduct = (token: string, id: string, input: CloudProductRecord) =>
+  staffApi<CloudProductRecord>(token, '/admin/products/' + encodeURIComponent(id), 'PUT', input)
+export const cloudAdminArchiveProduct = (token: string, id: string) =>
+  staffApi<Record<string, never>>(token, '/admin/products/' + encodeURIComponent(id), 'DELETE')
 
 export function pulseFromJobs(jobs: TrackingTicket[]): Pulse {
   const weekAgo = Date.now() - 7 * 86_400_000

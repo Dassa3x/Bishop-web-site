@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { dict } from './i18n'
 import type { DictKey } from './i18n'
-import { fetchSite, pulseFromJobs } from './api'
+import { fetchSite, isMissingApi, pulseFromJobs } from './api'
 import { warmRoute } from './warm-route'
 import type { TrackingTicket } from './tracking-model'
 import type { Lang, Product, Project, Pulse } from './types'
@@ -189,11 +189,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const request = ++refreshRequest.current
     if (!loadedOnce.current) setLoading(true)
     try {
-      const snapshot = supabaseConfigured
-        ? await fetchSupabaseSnapshot()
-        : import.meta.env.PROD
-          ? (() => { throw new Error('Production requires VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY; SQLite fallback is disabled.') })()
-          : await fetchSite()
+      // Primary path: the same-origin /api/site Function reads the Postgres catalog
+      // (Cloudflare Pages Functions in production, Vite adapter locally). Static-only
+      // hosts without an API keep the previous direct read of the public Supabase views.
+      let snapshot
+      try {
+        snapshot = await fetchSite()
+      } catch (error) {
+        if (isMissingApi(error) && supabaseConfigured) snapshot = await fetchSupabaseSnapshot()
+        else if (isMissingApi(error) && import.meta.env.PROD) throw new Error('Production requires VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY; SQLite fallback is disabled.')
+        else throw error
+      }
       if (request !== refreshRequest.current) return
       setJobs(snapshot.tickets)
       setProducts(snapshot.products.map(product => {
