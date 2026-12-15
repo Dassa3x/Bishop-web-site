@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Activity, Boxes, ClipboardList, Download, Gamepad2, ImagePlus, KeyRound, LayoutDashboard, LogOut, Package, Plus, RefreshCw, Save, Settings, ShieldAlert, Trash2, Upload, Wrench } from 'lucide-react'
 import type { CatalogGame } from '../lib/supabase'
-import { adminRoleForUser, cloudSignIn, cloudSignOut, currentCloudAdmin, supabase, supabaseConfigured } from '../lib/supabase'
+import { adminRoleForUser, cloudAccessToken, cloudSignIn, cloudSignOut, currentCloudAdmin, supabase, supabaseConfigured } from '../lib/supabase'
+import { cloudAdminArchiveProduct, cloudAdminCreateProduct, cloudAdminListProducts, cloudAdminUpdateProduct, isMissingApi } from '../lib/api'
 import type { Product } from '../lib/types'
 import { downloadProductTemplate, exportProducts, previewProductImport } from '../lib/product-spreadsheet'
 
@@ -71,10 +72,25 @@ export default function CloudAdminPage() {
         for (const result of results) if(result.error) throw result.error
         setRows(results.slice(0,5).flatMap(result => result.data || []));setCategories(results[5].data||[])
       } else if (tab === 'products' || tab === 'import') {
-        const [products, cats, imageRows] = await Promise.all([supabase.from('products').select('*').order('updated_at',{ascending:false}), supabase.from('categories').select('*').order('sort_order'),supabase.from('product_images').select('product_id')])
-        if(products.error) throw products.error; if(cats.error) throw cats.error; if(imageRows.error) throw imageRows.error
+        const [products, cats, imageRows] = await Promise.all([
+          (async () => {
+            // Primary path: staff catalog runs through the same /api/admin/products
+            // Function backed by Supabase Postgres. Static-only hosts fall back to
+            // the direct authenticated Supabase query.
+            try { return (await cloudAdminListProducts(await cloudAccessToken())) as Row[] }
+            catch (error) {
+              if (!isMissingApi(error)) throw error
+              const result = await supabase.from('products').select('*').order('updated_at',{ascending:false})
+              if (result.error) throw result.error
+              return (result.data || []) as Row[]
+            }
+          })(),
+          supabase.from('categories').select('*').order('sort_order'),
+          supabase.from('product_images').select('product_id'),
+        ])
+        if(cats.error) throw cats.error; if(imageRows.error) throw imageRows.error
         const counts:Record<string,number>={};for(const image of imageRows.data||[])counts[image.product_id]=(counts[image.product_id]||0)+1
-        setProductImageCounts(counts);setRows(products.data || []); setCategories(cats.data || [])
+        setProductImageCounts(counts);setRows(products); setCategories(cats.data || [])
       } else if (tab === 'categories') {
         const result = await supabase.from('categories').select('*').order('sort_order')
         if(result.error) throw result.error; setRows(result.data || [])
@@ -145,15 +161,22 @@ export default function CloudAdminPage() {
       proposed_price_lkr:draft.selling_price_lkr !== '' && !draft.price_approved ? Number(draft.selling_price_lkr) : (draft.proposed_price_lkr === '' ? null : Number(draft.proposed_price_lkr)),
       price_approved:Boolean(draft.price_approved), stock_quantity:draft.stock_quantity === '' ? null : Number(draft.stock_quantity),
       availability:draft.availability, warranty:String(draft.warranty||'').trim() || null,
-      is_featured:Boolean(draft.is_featured), is_published:Boolean(draft.is_published), is_archived:Boolean(draft.is_archived),
+      is_featured:Boolean(draft.is_featured), is_published:id ? Boolean(draft.is_published) : false, is_archived:Boolean(draft.is_archived),
     }
     if(!row.sku || !row.name) throw new Error('SKU and product name are required.')
     if(row.selling_price_lkr != null && (!Number.isFinite(row.selling_price_lkr)||row.selling_price_lkr<0)) throw new Error('Selling price must be non-negative.')
     if(row.stock_quantity != null && (!Number.isInteger(row.stock_quantity)||row.stock_quantity<0)) throw new Error('Private stock must be a whole non-negative number.')
-    const result = id ? await supabase.from('products').update(row).eq('id',id).select('id').single() : await supabase.from('products').insert(row).select('id').single()
-    if(result.error) throw result.error
-    await audit(id?'product.updated':'product.created','products',result.data.id)
-    return result.data.id as string
+    try {
+      const token = await cloudAccessToken()
+      const saved = id ? await cloudAdminUpdateProduct(token, id, row) : await cloudAdminCreateProduct(token, row)
+      return String(saved.id)
+    } catch (error) {
+      if (!isMissingApi(error)) throw error
+      const result = id ? await supabase.from('products').update(row).eq('id',id).select('id').single() : await supabase.from('products').insert(row).select('id').single()
+      if(result.error) throw result.error
+      await audit(id?'product.updated':'product.created','products',result.data.id)
+      return result.data.id as string
+    }
   }
 
   const saveGame = async (draft: Row, id?: string) => {
@@ -219,7 +242,7 @@ export default function CloudAdminPage() {
   {tab==='overview'&&<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
     ['Products',rows.filter(r=>!r.is_archived&&r.sku).length],['Computer accessories',rows.filter(r=>r.sku&&!r.is_archived&&categories.some(c=>c.id===r.category_id&&c.department==='computer')).length],['Mobile accessories',rows.filter(r=>r.sku&&!r.is_archived&&categories.some(c=>c.id===r.category_id&&c.department==='mobile')).length],['Games',rows.filter(r=>!r.is_archived&&r.title).length],['Active repairs',rows.filter(r=>r.status&&!['collected','cancelled','ready_for_collection'].includes(r.status)).length],['Completed repairs',rows.filter(r=>r.status==='collected'||r.status==='repair_completed').length],['Active projects',rows.filter(r=>r.current_phase&&!['completed','on_hold'].includes(r.current_phase)).length],['Completed projects',rows.filter(r=>r.current_phase==='completed').length],['Recent admin events',rows.filter(r=>r.action).length],
   ].map(([label,value])=><article key={String(label)} className="card p-4"><p className="text-sm text-slate-body">{label}</p><p className="mt-2 text-2xl font-bold">{value}</p></article>)}</section>}
-  {tab==='products'&&<><div className="flex flex-wrap justify-end gap-2"><button className="btn btn-ghost btn-sm" onClick={()=>downloadProductTemplate()}><Download size={14}/>Template</button><button className="btn btn-ghost btn-sm" onClick={()=>exportProducts(rows.map(r=>({ ...r, name_si:'', price:r.selling_price_lkr||0, priceLKR:r.selling_price_lkr, priceStatus:r.price_approved?'approved':'draft', stock:r.stock_quantity??-1, department:'', category:r.subcategory||'', detail:r.description,image_url:null,imageAlt:'',featured:r.is_featured,published:r.is_published,updated_at:r.updated_at,warranty:r.warranty||'' } as Product)))}><Download size={14}/>Export</button><button className="btn btn-primary btn-sm" onClick={()=>beginProduct()}><Plus size={14}/>Add product</button></div>{showProductForm&&<ProductForm draft={productDraft} categories={categories} onChange={setProductDraft} onCancel={closeEditor} onSubmit={()=>void run(async()=>{const id=await saveProduct(productDraft,productDraft._saved_id||editing?.id);setEditing({id});setProductDraft({...productDraft,_saved_id:id});})} busy={busy} />}<ItemList rows={filtered} primary="name" secondary={r=>`${r.sku} · ${r.subcategory||'Accessories'} · ${r.price_approved&&r.selling_price_lkr!=null?'LKR '+r.selling_price_lkr:'Contact for Price'} · ${r.availability} · ${productImageCounts[r.id]?`${productImageCounts[r.id]} photo(s)`:'Image needs verification'} · ${r.is_published?'Published':'Hidden'}`} onEdit={beginProduct} onArchive={row=>void run(async()=>{const {error}=await supabase!.from('products').update({is_archived:true,is_published:false}).eq('id',row.id);if(error)throw error;await audit('product.archived','products',row.id)})}/></>}
+  {tab==='products'&&<><div className="flex flex-wrap justify-end gap-2"><button className="btn btn-ghost btn-sm" onClick={()=>downloadProductTemplate()}><Download size={14}/>Template</button><button className="btn btn-ghost btn-sm" onClick={()=>exportProducts(rows.map(r=>({ ...r, name_si:'', price:r.selling_price_lkr||0, priceLKR:r.selling_price_lkr, priceStatus:r.price_approved?'approved':'draft', stock:r.stock_quantity??-1, department:'', category:r.subcategory||'', detail:r.description,image_url:null,imageAlt:'',featured:r.is_featured,published:r.is_published,updated_at:r.updated_at,warranty:r.warranty||'' } as Product)))}><Download size={14}/>Export</button><button className="btn btn-primary btn-sm" onClick={()=>beginProduct()}><Plus size={14}/>Add product</button></div>{showProductForm&&<ProductForm draft={productDraft} categories={categories} onChange={setProductDraft} onCancel={closeEditor} onSubmit={()=>void run(async()=>{const existingId=productDraft._saved_id||editing?.id;const id=await saveProduct(productDraft,existingId);setEditing({id});setProductDraft({...productDraft,_saved_id:id,...(existingId?{}:{is_published:false})});})} busy={busy} />}<ItemList rows={filtered} primary="name" secondary={r=>`${r.sku} · ${r.subcategory||'Accessories'} · ${r.price_approved&&r.selling_price_lkr!=null?'LKR '+r.selling_price_lkr:'Contact for Price'} · ${r.availability} · ${productImageCounts[r.id]?`${productImageCounts[r.id]} photo(s)`:'Image needs verification'} · ${r.is_published?'Published':'Hidden'}`} onEdit={beginProduct} onArchive={row=>void run(async()=>{try{await cloudAdminArchiveProduct(await cloudAccessToken(),String(row.id))}catch(archiveError){if(!isMissingApi(archiveError))throw archiveError;const {error:fallbackError}=await supabase!.from('products').update({is_archived:true,is_published:false}).eq('id',row.id);if(fallbackError)throw fallbackError;await audit('product.archived','products',row.id)}})}/></>}
   {tab==='categories'&&<CategoryPanel rows={rows} onSave={(payload,id)=>void run(async()=>{const result=id?await supabase!.from('categories').update(payload).eq('id',id):await supabase!.from('categories').insert(payload);if(result.error)throw result.error})} />}
   {tab==='games'&&<><div className="flex justify-end"><button className="btn btn-primary btn-sm" onClick={()=>beginGame()}><Plus size={14}/>Add game</button></div>{showGameForm&&<GameForm draft={gameDraft} onChange={setGameDraft} onCancel={closeEditor} onSubmit={()=>void run(async()=>{await saveGame(gameDraft,gameDraft._saved_id||editing?.id);const result=await supabase!.from('games').select('id').eq('slug',String(gameDraft.slug)).single();if(result.error)throw result.error;setGameDraft({...gameDraft,_saved_id:result.data.id});setEditing({id:result.data.id})})} busy={busy}/>}<ItemList rows={rows} primary="title" secondary={r=>`${r.platform} · ${r.selling_price_lkr==null?'Contact for Price':'LKR '+r.selling_price_lkr} · ${r.availability} · ${r.is_published?'Published':'Hidden'}`} onEdit={beginGame} onArchive={row=>void run(async()=>{const {error}=await supabase!.from('games').update({is_archived:true,is_published:false}).eq('id',row.id);if(error)throw error;await audit('game.archived','games',row.id)})}/></>}
   {(tab==='repairs'||tab==='software')&&<><div className="flex justify-end"><button className="btn btn-primary btn-sm" onClick={()=>setEditing({id:'',status:tab==='repairs'?'job_received':'project_received',progress_percent:0})}><Plus size={14}/>New {tab==='repairs'?'repair':'project'}</button></div>{editing&&<ServiceForm kind={tab==='repairs'?'repair':'software'} row={editing} onCancel={closeEditor} onSubmit={event=>saveServiceForm(event,tab==='repairs'?'repair':'software',editing.id||undefined)} busy={busy}/>}<ItemList rows={rows} primary={tab==='repairs'?'device_model':'project_name'} secondary={r=>`${r.tracking_code_hint} · ${r.status||r.current_phase} · ${r.is_public?'Public tracking on':'Hidden'}`} onEdit={row=>setEditing(row)} /></>}

@@ -1,6 +1,6 @@
 # Bishop Technologies website
 
-A bilingual React and Vite site for repairs, custom software, the product catalog and customer tracking. Supabase is the production data source; the existing Node/SQLite adapter is retained only for local development and legacy tests. Production builds require Supabase credentials and do not fall back to local SQLite.
+A bilingual React and Vite site for repairs, custom software, the product catalog and customer tracking. Supabase is the production data source. Cloudflare Pages Functions power the same-origin catalog API; the existing Node/SQLite adapter remains for local-only development and legacy tests. Production data never falls back to SQLite.
 
 ## Local development
 
@@ -21,9 +21,9 @@ npm test
 npm run build
 ```
 
-Production is a Vite static site plus Supabase Auth, Database and Storage. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project before building. The browser receives only the public anon/publishable key; RLS is mandatory. If Supabase is missing in a production build, dynamic data displays a configuration error and the app does **not** fall back to SQLite.
+Production is a Vite static site on Cloudflare Pages plus Supabase Auth, Database and Storage. Pages Functions in the repository-root `functions/` directory serve `/api/site` and staff product mutations; they use the signed-in user's JWT and rely on database RLS (no service-role key). Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Pages build variables and `SUPABASE_URL` / `SUPABASE_ANON_KEY` as Functions runtime variables. The browser receives only the public anon/publishable key. `public/_routes.json` scopes Functions to `/api/*` while `public/_redirects` continues to serve SPA deep links. See [docs/CLOUDFLARE_PHASE1.md](docs/CLOUDFLARE_PHASE1.md) for setup, Preview safety, migration checks and verification status.
 
-`vercel.json` contains the SPA rewrite. Import the migration, disable public signups, create the first Auth user in the Supabase dashboard, set that user's `profiles.role` to `admin`, then configure the Vercel environment and deploy. There are no required serverless API routes: secure tracking lookups use rate-limited Supabase RPCs and admin mutations use the authenticated client under RLS. Local `npm run dev` still has the SQLite adapter for offline development and legacy API tests; do not use it as production data storage.
+Import the existing migration, disable public signups, create the first Auth user in the Supabase dashboard, and set that user's `profiles.role` to `admin` before deployment. Production never falls back to SQLite. The legacy `vercel.json` remains for static hosting compatibility; Cloudflare Pages is the documented deployment target for the Functions-backed catalog API. Local `npm run dev` uses the same cloud API handler when Supabase variables are configured, otherwise it keeps the legacy SQLite adapter for offline development and tests; do not use SQLite as production data storage.
 
 ## Supabase setup and current integration boundary
 
@@ -43,7 +43,7 @@ update public.profiles set role = 'admin' where id = 'AUTH_USER_UUID';
 
 The auth trigger creates a customer profile for new Auth users. The migration's public views omit exact inventory and private customer/internal fields. Tracking RPCs return progress-only payloads and throttle repeated lookups. Marketing image buckets are public-read; the private attachment bucket is not. Enable Realtime for `products`, `product_images`, `games`, and `game_images` if live catalog refresh is desired.
 
-When configured, the Store and public portfolio read Supabase views. `/admin` uses Supabase Auth and checks the `profiles.role` before showing dashboard tools; product/category/game/service/warranty/settings writes and image uploads use the authenticated session and RLS. Repair/project/warranty lookups use secure RPCs and opaque high-entropy codes. Public tracking boards are not exposed as a list of customer records. The connector currently reports **no Supabase projects**, so this migration has not been applied and no cloud data or images have been uploaded. Until a project is connected and the SQL is applied, end-to-end cloud behavior cannot be verified.
+When configured, `/api/site` reads the public Supabase views through the Pages Function (with a direct-view fallback only for static hosts), and `/admin` uses Supabase Auth and checks `profiles.role` before showing dashboard tools. Product list/create/edit/publish/archive use the same-origin API in Cloudflare mode; the other category/game/service/warranty/settings writes and image uploads continue to use the authenticated Supabase session and RLS. Repair/project/warranty lookups use secure RPCs and opaque high-entropy codes. Public tracking boards are not exposed as a list of customer records. No Bishop-technologies project is available through the connected Supabase tooling in this session, so no migration has been applied and no cloud data or images have been uploaded. Until the project is connected and the SQL is applied or confirmed present, end-to-end cloud behavior cannot be verified.
 
 ### Spreadsheet template and source data
 
