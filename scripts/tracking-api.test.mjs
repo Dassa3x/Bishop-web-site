@@ -250,3 +250,23 @@ test('demonstration data is explicitly identified and staff login requires confi
     await app.close()
   }
 })
+
+test('games are privately manageable and only published game fields reach the Store', async () => {
+  const app = await start({ BISHOP_DB_PATH: ':memory:', ADMIN_INITIAL_PASSWORD: password })
+  try {
+    assert.equal((await app.request('/admin/games')).status, 401)
+    const login = await app.request('/session', 'POST', { username: 'bishop', password })
+    const cookie = login.headers.get('set-cookie').split(';')[0]
+    const game = { id: 'game-test', name: 'Legitimate Test Game', description: 'A test description', size: '42 GB', priceLKR: null, image_url: null, imageAlt: '', minimumRequirements: '8 GB RAM', recommendedRequirements: '16 GB RAM', installationInfo: 'Ask about installation support.', published: false }
+    assert.equal((await app.request('/admin/games/' + game.id, 'PUT', game, cookie)).status, 200)
+    assert.equal((await app.request('/site')).data.games.length, 0)
+    const published = await app.request('/admin/games/' + game.id, 'PUT', { ...game, published: true, internalNotes: 'private' }, cookie)
+    assert.equal(published.status, 200)
+    const visible = (await app.request('/site')).data.games[0]
+    assert.equal(visible.name, game.name)
+    assert.equal(visible.priceLKR, null)
+    assert(!Object.hasOwn(visible, 'internalNotes'))
+    assert.equal((await app.request('/admin/games/' + game.id, 'DELETE', undefined, cookie)).status, 200)
+    assert.equal((await app.request('/site')).data.games.length, 0)
+  } finally { await app.close() }
+})

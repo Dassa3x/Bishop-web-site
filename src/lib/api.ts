@@ -1,7 +1,7 @@
-import type { Product, Project, Pulse } from './types'
+import type { Game, Product, Project, Pulse } from './types'
 import type { AdminTrackingTicket, PrivateTrackingTicket, TicketDraft, TrackingTicket } from './tracking-model'
 
-type SiteSnapshot = { tickets: TrackingTicket[]; products: Product[]; projects: Project[]; demo: boolean }
+type SiteSnapshot = { tickets: TrackingTicket[]; products: Product[]; games: Game[]; projects: Project[]; demo: boolean }
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -43,6 +43,9 @@ export const adminListProducts = () => api<Product[]>('/admin/products')
 export const adminSaveProduct = (product: Product) => api<Product>('/admin/products/' + encodeURIComponent(product.id), 'PUT', product)
 export const adminDeleteProduct = (id: string) => api('/admin/products/' + encodeURIComponent(id), 'DELETE')
 export const adminUploadProductImage = (type: string, data: string) => api<{ image_url: string }>('/admin/uploads', 'POST', { type, data })
+export const adminListGames = () => api<Game[]>('/admin/games')
+export const adminSaveGame = (game: Game) => api<Game>('/admin/games/' + encodeURIComponent(game.id), 'PUT', game)
+export const adminDeleteGame = (id: string) => api('/admin/games/' + encodeURIComponent(id), 'DELETE')
 
 export function pulseFromJobs(jobs: TrackingTicket[]): Pulse {
   const weekAgo = Date.now() - 7 * 86_400_000

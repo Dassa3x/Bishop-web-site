@@ -35,6 +35,10 @@ Static hosting alone can serve the frontend asset files. The service tracker, st
 
 `npm test` exercises the API, staff authorization, public and private payloads, workflow edits and restart persistence. `npm run build` type-checks and bundles the site.
 
+## PC Games catalog
+
+The Store page has a dedicated PC GAMES section after the existing accessories catalog. Game records share the SQLite catalog database and authenticated image-upload pipeline, using catalog kind `game`. Manage games from Admin → Games; only published entries appear publicly. Set the game name, description, size, optional LKR price (blank displays “Contact for Price”), cover art, minimum/recommended PC requirements, and installation-service details. No games are preloaded; only legitimate owner-managed listings should be added.
+
 ## Catalog package import and review
 
 The supplied 76-SKU package is stored in `scripts/fixtures/catalog-update-products.json`. With the website database selected through `BISHOP_DB_PATH` (or `.env`), run `npm run catalog:import`. The importer takes a SQLite `VACUUM INTO` backup before any existing database is changed, inserts by SKU, leaves an existing SKU row untouched on repeat runs, and removes only the old deterministic sample product IDs `s1`–`s16` from the previous hardcoded seed. Other existing products remain untouched. Stop the server before running the importer. It does not connect to or depend on the Bishop POS.
