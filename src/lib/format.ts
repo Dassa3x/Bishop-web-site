@@ -60,6 +60,9 @@ export const fmtRelative = (iso: string | null | undefined, lang: Lang = 'en') =
 }
 
 export const stockState = (p: Product) => {
+  if (p.availability === 'check_availability' || p.stock < 0) return 'check' as const
+  if (p.availability === 'out_of_stock') return 'out' as const
+  if (p.availability === 'in_stock') return 'in' as const
   if (p.stock <= 0) return 'out' as const
   if (p.stock <= 3) return 'low' as const
   return 'in' as const

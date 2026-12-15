@@ -23,10 +23,12 @@ export function StockBadge({ product, compact = false }: { product: Product; com
   const { t } = useApp()
   const state = stockState(product)
   const base = compact ? 'pill text-[9.5px] px-2 py-[3px]' : 'pill'
+  if (state === 'check')
+    return <span className={`${base} bg-mist text-slate-body`}>Check Availability</span>
   if (state === 'out')
     return <span className={`${base} bg-[#fdeceb] text-[#a63a2f]`}>{t('store.outStock')}</span>
   if (state === 'low')
-    return <span className={`${base} bg-[#fdf3e0] text-[#8a5b12]`}>{t('store.lowStock', { n: product.stock })}</span>
+    return <span className={`${base} bg-mint text-emerald-deep`}>{t('store.inStock')}</span>
   return (
     <span className={`${base} bg-mint text-emerald-deep`}>
       <span className="h-1.5 w-1.5 rounded-full bg-emerald-bright" />
@@ -73,23 +75,21 @@ export function orderLink(
   t: (key: never, vars?: Record<string, string | number>) => string,
 ) {
   const tr = t as unknown as (key: string, vars?: Record<string, string | number>) => string
-  const inStock = product.stock > 0
+  const inStock = stockState(product) === 'in' || stockState(product) === 'low'
+  const availabilityUnknown = stockState(product) === 'check'
   const contactPrice = product.priceStatus === 'on_request' || product.priceLKR === null
   const price = product.priceLKR ?? product.price
-  const message = inStock && !contactPrice
-    ? tr('store.waMessage', {
-        name: product.name,
-        sku: product.sku,
-        price: new Intl.NumberFormat('en-LK').format(price),
-      })
-    : `Hi Bishop Technologies, please confirm ${inStock ? 'price and availability' : 'restock'} for ${product.name} (${product.sku}).`
+  const priceText = contactPrice ? 'Contact for Price' : `LKR ${new Intl.NumberFormat('en-LK').format(price)}`
+  const availabilityText = availabilityUnknown ? 'Check Availability' : inStock ? 'In Stock' : 'Out of Stock'
+  const message = `Hi Bishop Technologies, please confirm this item: ${product.name}. Listed price: ${priceText}. Availability: ${availabilityText}. Reference: ${product.sku}.`
   void lang
-  return { href: waLink(message), inStock }
+  void tr
+  return { href: waLink(message), inStock, availabilityUnknown }
 }
 
 export function ProductCard({ product }: { product: Product }) {
   const { t, lang } = useApp()
-  const { href, inStock } = orderLink(product, lang, t as never)
+  const { href, inStock, availabilityUnknown } = orderLink(product, lang, t as never)
   const name = lang === 'si' ? product.name_si || product.name : product.name
   const contactPrice = product.priceStatus === 'on_request' || product.priceLKR === null
   const displayPrice = product.priceLKR ?? product.price
@@ -109,7 +109,7 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
       <div className="flex flex-1 flex-col p-3">
         <p className="text-[9px] uppercase tracking-[0.12em] text-muted" style={{ fontWeight: 650 }}>
-          {product.brand || product.category}
+          {product.brand ? `${product.brand} · ${product.category}` : product.category}
         </p>
         <h3 className="mt-1 line-clamp-2 text-[16px] leading-[1.35] text-ink sm:min-h-[34px] sm:text-[12.5px]" style={{ fontWeight: 610 }}>
           {name}
@@ -123,6 +123,16 @@ export function ProductCard({ product }: { product: Product }) {
           </div>
           <p className="pb-0.5 font-tabular text-[8.5px] leading-none text-muted/70">{product.sku}</p>
         </div>
+        <details className="mt-2 rounded-lg border border-line px-2.5 py-2 text-[11px] text-slate-body">
+          <summary className="cursor-pointer font-semibold text-emerald-deep">View Details</summary>
+          <div className="mt-2 space-y-1.5">
+            <p>Category: {product.category}</p>
+            {product.detail && <p className="whitespace-pre-line">{product.detail}</p>}
+            {product.image_urls && product.image_urls.length > 1 && <div className="flex gap-2 overflow-x-auto">{product.image_urls.map((src,index)=><img key={src} src={src} alt={`${product.name} photo ${index+1}`} loading="lazy" className="h-16 w-20 rounded border object-contain" />)}</div>}
+            {product.warranty && <p>Warranty: {product.warranty}</p>}
+            {product.image_url && <a href={product.image_url} target="_blank" rel="noopener noreferrer" className="font-semibold underline">View photo</a>}
+          </div>
+        </details>
         <a
           href={href}
           target="_blank"
@@ -135,7 +145,7 @@ export function ProductCard({ product }: { product: Product }) {
           style={{ fontWeight: 640 }}
         >
           <WhatsAppIcon size={12} className="shrink-0" />
-          <span className="truncate">{!inStock ? t('store.notify') : contactPrice ? 'Ask on WhatsApp' : t('store.order')}</span>
+          <span className="truncate">{availabilityUnknown ? 'Check Availability' : !inStock ? t('store.notify') : contactPrice ? 'Ask on WhatsApp' : t('store.order')}</span>
         </a>
       </div>
     </article>

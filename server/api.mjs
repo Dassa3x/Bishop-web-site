@@ -106,6 +106,7 @@ function createCatalog(db, demo) {
         warranty: textField(draft.warranty, 160, 'warranty'),
         price: Math.max(0, Math.round(draft.price)),
         stock: Math.max(0, Math.round(draft.stock)),
+        availability: ['in_stock', 'out_of_stock', 'check_availability'].includes(draft.availability) ? draft.availability : (draft.stock > 0 ? 'in_stock' : 'out_of_stock'),
         image_url: rawUrl || null,
         featured: draft.featured === true,
         published: draft.published === true,
@@ -183,8 +184,10 @@ export function createWebsiteApi(env = process.env) {
     if (method === 'GET' && pathname === '/api/site') {
       const publicProducts = catalog.products()
         .filter(item => item.published && (catalogReviewPreview || (item.priceStatus !== 'draft' && (item.priceStatus !== 'approved' || item.priceLKR !== null))))
-        .map(({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }) =>
-          ({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }))
+        .map(({ id, name, name_si, sku, category, brand, price, priceLKR, stock, availability: storedAvailability, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }) => {
+          const availability = storedAvailability || (stock > 0 ? 'in_stock' : 'out_of_stock')
+          return { id, name, name_si, sku, category, brand, price, priceLKR, availability, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }
+        })
       return json(response, { tickets: tickets.board(), products: publicProducts, projects: catalog.portfolio(), demo })
     }
     if (method === 'GET' && pathname === '/api/tracking') {

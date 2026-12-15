@@ -16,12 +16,13 @@ import { Reveal } from '../components/layout'
 import { WhatsAppIcon, waLink } from '../components/brand'
 import { ProductCard } from '../components/store-card'
 import type { DictKey } from '../lib/i18n'
+import { availabilityLabel, gamePrice } from '../lib/game-model'
 
-const stockOptions: { id: StockFilter; key: DictKey }[] = [
+const stockOptions: { id: StockFilter; key: DictKey; label?: string }[] = [
   { id: 'any', key: 'store.stockAny' },
   { id: 'in', key: 'store.inStock' },
-  { id: 'low', key: 'store.stockLow' },
   { id: 'out', key: 'store.outStock' },
+  { id: 'check', key: 'store.stockAny', label: 'Check Availability' },
 ]
 
 const bandOptions: { id: PriceBand | 'any'; key: DictKey }[] = [
@@ -44,7 +45,7 @@ const DEFAULT_QUERY: StoreQuery = { search: '', categories: [], band: 'any', sto
 type Panel = 'filters' | 'categories'
 
 export default function StorePage() {
-  const { t, products, loading } = useApp()
+  const { t, products, games, loading } = useApp()
   const [query, setQuery] = useState<StoreQuery>(DEFAULT_QUERY)
   const [department, setDepartment] = useState('')
   const [openPanel, setOpenPanel] = useState<Panel | null>(null)
@@ -128,7 +129,7 @@ export default function StorePage() {
   const activeFilterCount =
     (query.categories.length > 0 ? 1 : 0) + (query.band !== 'any' ? 1 : 0) + (query.stock !== 'any' ? 1 : 0)
 
-  const inStockCount = results.filter((p) => stockState(p) !== 'out').length
+  const inStockCount = results.filter((p) => ['in', 'low'].includes(stockState(p))).length
 
   const sortLabel = t(sortOptions.find((o) => o.id === query.sort)?.key ?? 'store.sortNew')
 
@@ -160,7 +161,7 @@ export default function StorePage() {
                 onClick={() => patch({ stock: active ? 'any' : opt.id })}
                 className="chip h-9 text-[12.5px]"
               >
-                {t(opt.key)}
+                {opt.label || t(opt.key)}
               </button>
             )
           })}
@@ -452,6 +453,46 @@ export default function StorePage() {
               ))}
             </div>
           )}
+
+          <section aria-labelledby="pc-games-heading" className="mt-14 border-t border-line pt-9">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="eyebrow">PC Games</p>
+                <h2 id="pc-games-heading" className="mt-2 text-[24px] sm:text-[30px]">All Games</h2>
+                <p className="mt-1 text-[13px] text-slate-body">Legitimate licenses and availability are confirmed individually. Unreviewed listings stay private.</p>
+              </div>
+              <span className="pill">{games.length} {games.length === 1 ? 'game' : 'games'}</span>
+            </div>
+            {games.length ? (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                {games.map(game => {
+                  const inquiry = `Hi Bishop Technologies, please confirm availability and legitimate license details for ${game.title} (PC). Listed price: ${gamePrice(game.selling_price_lkr)}. Reference: ${game.slug}.`
+                  return <article key={game.id} className="card card-hover flex min-w-0 flex-col overflow-hidden">
+                    <div className="aspect-[3/4] bg-mist">
+                      {game.cover_url ? <img src={game.cover_url} alt={`${game.title} official game cover`} loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center px-5 text-center text-sm font-semibold text-muted">Cover pending image rights review</div>}
+                    </div>
+                    <div className="flex flex-1 flex-col p-3.5">
+                      <p className="text-[10px] uppercase tracking-wider text-muted">{game.platform} · {availabilityLabel(game.availability)}</p>
+                      <h3 className="mt-1.5 line-clamp-2 min-h-10 text-[15px] font-semibold">{game.title}</h3>
+                      <p className="mt-2 text-sm font-bold">{gamePrice(game.selling_price_lkr)}</p>
+                      <details className="mt-3 text-xs text-slate-body">
+                        <summary className="cursor-pointer font-semibold text-emerald-deep">View Details</summary>
+                        <div className="mt-2 space-y-1.5">
+                          {game.release_year && <p>Release year: {game.release_year}</p>}
+                          {(game.developer || game.publisher) && <p>{[game.developer, game.publisher].filter(Boolean).join(' · ')}</p>}
+                          <p>{game.description || game.license_note}</p>
+                          {Object.keys(game.minimum_requirements ?? {}).length > 0 && <p>Minimum requirements: {Object.entries(game.minimum_requirements).map(([k,v]) => `${k}: ${v}`).join(' · ')}</p>}
+                          {Object.keys(game.recommended_requirements ?? {}).length > 0 && <p>Recommended requirements: {Object.entries(game.recommended_requirements).map(([k,v]) => `${k}: ${v}`).join(' · ')}</p>}
+                          {game.screenshot_urls?.length ? <div className="flex gap-2 overflow-x-auto">{game.screenshot_urls.map((src,index)=><img key={src} src={src} alt={`${game.title} screenshot ${index+1}`} loading="lazy" className="h-16 rounded border object-cover" />)}</div> : null}
+                        </div>
+                      </details>
+                      <a href={waLink(inquiry)} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp mt-3 min-h-10 justify-center text-xs"><WhatsAppIcon size={14} />WhatsApp Inquiry</a>
+                    </div>
+                  </article>
+                })}
+              </div>
+            ) : <p className="rounded-2xl border border-dashed border-line-strong bg-white px-5 py-8 text-center text-sm text-slate-body">No reviewed game listings are published yet. Please contact us to ask about licensed PC games.</p>}
+          </section>
 
           <div className="mt-8 overflow-hidden rounded-[22px] gradient-ink px-5 py-6 text-white sm:px-8 sm:py-8">
             <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

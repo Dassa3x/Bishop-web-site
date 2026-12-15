@@ -5,6 +5,7 @@ import { Footer, Header } from './components/layout'
 import { BottomNav } from './components/bottom-nav'
 import { WhatsAppIcon, waLink } from './components/brand'
 import HomePage from './pages/home'
+import { supabaseConfigured } from './lib/supabase'
 
 const TrackPage = lazy(() => import('./pages/track'))
 const StorePage = lazy(() => import('./pages/store'))
@@ -12,6 +13,7 @@ const RepairPage = lazy(() => import('./pages/repair'))
 const SoftwarePage = lazy(() => import('./pages/software'))
 const ContactPage = lazy(() => import('./pages/contact'))
 const AdminPage = lazy(() => import('./pages/admin'))
+const CloudAdminPage = lazy(() => import('./pages/cloud-admin'))
 const LegalPage = lazy(() => import('./pages/legal'))
 
 function PageFallback() {
@@ -45,7 +47,7 @@ function NotFound() {
 }
 
 function Router() {
-  const { route } = useApp()
+  const { route, error, refresh } = useApp()
 
   // ---- homepage boot loading screen -------------------------------------
   // The static black overlay (in index.html) shows on the initial homepage
@@ -119,7 +121,7 @@ function Router() {
       case 'contact':
         return <ContactPage />
       case 'admin':
-        return <AdminPage />
+        return import.meta.env.PROD || supabaseConfigured ? <CloudAdminPage /> : <AdminPage />
       case 'privacy':
       case 'terms':
         return <LegalPage kind={route.name} />
@@ -129,9 +131,12 @@ function Router() {
   })()
 
   return (
-    <Suspense fallback={<PageFallback />}>
-      <main key={route.name} className="page-enter pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0">{page}</main>
-    </Suspense>
+    <>
+      {error && <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950">{error}<button type="button" className="ml-3 font-semibold underline" onClick={() => void refresh()}>Retry</button></div>}
+      <Suspense fallback={<PageFallback />}>
+        <main key={route.name} className="page-enter pb-[calc(62px+env(safe-area-inset-bottom))] md:pb-0">{page}</main>
+      </Suspense>
+    </>
   )
 }
 

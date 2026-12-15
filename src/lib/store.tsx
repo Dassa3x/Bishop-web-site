@@ -14,6 +14,7 @@ import { fetchSite, pulseFromJobs } from './api'
 import { warmRoute } from './warm-route'
 import type { TrackingTicket } from './tracking-model'
 import type { Lang, Product, Project, Pulse } from './types'
+import { fetchSupabaseSnapshot, supabaseConfigured, type CatalogGame } from './supabase'
 
 type Route =
   | { name: 'home' }
@@ -71,6 +72,7 @@ interface AppContextValue {
   setMenuOpen: (v: boolean) => void
   jobs: TrackingTicket[]
   products: Product[]
+  games: CatalogGame[]
   projects: Project[]
   pulse: Pulse
   loading: boolean
@@ -104,7 +106,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [demo, setDemo] = useState(false)
   const [live, setLive] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
+  const [games, setGames] = useState<CatalogGame[]>([])
   const [projects, setProjects] = useState<Project[]>([])
+  const [cloudPulse, setCloudPulse] = useState<Pulse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const loadedOnce = useRef(false)
@@ -185,11 +189,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const request = ++refreshRequest.current
     if (!loadedOnce.current) setLoading(true)
     try {
-      const snapshot = await fetchSite()
+      const snapshot = supabaseConfigured
+        ? await fetchSupabaseSnapshot()
+        : import.meta.env.PROD
+          ? (() => { throw new Error('Production requires VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY; SQLite fallback is disabled.') })()
+          : await fetchSite()
       if (request !== refreshRequest.current) return
       setJobs(snapshot.tickets)
-      setProducts(snapshot.products)
+      setProducts(snapshot.products.map(product => {
+        const availability = product.availability || (product.stock > 0 ? 'in_stock' : 'out_of_stock')
+        return { ...product, availability, stock: availability === 'in_stock' ? 4 : availability === 'out_of_stock' ? 0 : -1 }
+      }))
+      setGames('games' in snapshot ? snapshot.games as CatalogGame[] : [])
       setProjects(snapshot.projects)
+      setCloudPulse('pulse' in snapshot ? snapshot.pulse as Pulse : null)
       setDemo(snapshot.demo)
       setLive(!snapshot.demo)
       setError('')
@@ -237,16 +250,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [menuOpen])
 
-  const pulse = useMemo(() => pulseFromJobs(jobs), [jobs])
+  const pulse = useMemo(() => cloudPulse ?? pulseFromJobs(jobs), [cloudPulse, jobs])
 
   const value = useMemo<AppContextValue>(
     () => ({
       lang, setLang, toggleLang, t,
       route, navigate, menuOpen, setMenuOpen,
-jobs, products, projects, pulse,
+jobs, products, games, projects, pulse,
       loading, error, refresh, demo, live,
     }),
-    [lang, setLang, toggleLang, t, route, navigate, menuOpen, jobs, products, projects, pulse, loading, error, refresh, demo, live],
+    [lang, setLang, toggleLang, t, route, navigate, menuOpen, jobs, products, games, projects, pulse, loading, error, refresh, demo, live],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
