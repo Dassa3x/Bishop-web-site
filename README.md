@@ -45,6 +45,7 @@ In PowerShell at the repository root, run `npm run catalog:review` to prepare th
 
 ```powershell
 $env:BISHOP_DB_PATH = 'data/catalog-review-preview.sqlite'
+$env:BISHOP_DEMO = '0'
 $env:BISHOP_CATALOG_REVIEW_PREVIEW = '1'
 npm run dev
 ```
