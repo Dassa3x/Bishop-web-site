@@ -115,9 +115,12 @@ export function ProductCard({ product }: { product: Product }) {
           {name}
         </h3>
         <div className="mt-auto flex items-end justify-between gap-1.5 pt-2.5">
-          <p className="whitespace-nowrap font-tabular text-[15px] leading-none text-ink" style={{ fontWeight: 700 }}>
-            {contactPrice ? <span className="text-[12px]">Contact for price</span> : <><span className="text-[10px] text-muted">LKR </span>{cardPrice(displayPrice)}</>}
-          </p>
+          <div>
+            <p className="whitespace-nowrap font-tabular text-[15px] leading-none text-ink" style={{ fontWeight: 700 }}>
+              {contactPrice ? <span className="text-[12px]">Contact for price</span> : <><span className="text-[10px] text-muted">LKR </span>{cardPrice(displayPrice)}</>}
+            </p>
+            {product.priceStatus === 'draft' && <p className="mt-1 text-[9px] font-semibold text-amber-700">Draft estimate · approval pending</p>}
+          </div>
           <p className="pb-0.5 font-tabular text-[8.5px] leading-none text-muted/70">{product.sku}</p>
         </div>
         <a

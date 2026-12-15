@@ -149,6 +149,20 @@ test('catalog visibility requires price review and public payload omits internal
   } finally { await app.close() }
 })
 
+test('review-only catalog preview can display pending price estimates without private research', async () => {
+  const app = await start({ BISHOP_DB_PATH: ':memory:', ADMIN_INITIAL_PASSWORD: password, BISHOP_CATALOG_REVIEW_PREVIEW: '1' })
+  try {
+    const login = await app.request('/session', 'POST', { username: 'bishop', password })
+    const cookie = login.headers.get('set-cookie').split(';')[0]
+    const draft = { id: 'draft-review', name: 'Review item', name_si: '', sku: 'BT-REVIEW', category: 'Audio', brand: '', department: 'Mobile Accessories', detail: '', price: 1250, priceLKR: 1250, priceStatus: 'draft', priceBasis: 'PRIVATE RESEARCH', stock: 1, image_url: null, imageAlt: '', warranty: '', featured: false, published: true }
+    await app.request('/admin/products/' + draft.id, 'PUT', draft, cookie)
+    const product = (await app.request('/site')).data.products.find(item => item.id === draft.id)
+    assert.equal(product.priceStatus, 'draft')
+    assert.equal(product.priceLKR, 1250)
+    assert(!Object.hasOwn(product, 'priceBasis'))
+  } finally { await app.close() }
+})
+
 test('catalog import replaces only legacy sample cards and stays idempotent', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'bishop-catalog-import-'))
   const database = join(directory, 'catalog.sqlite')

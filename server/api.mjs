@@ -119,6 +119,7 @@ function createCatalog(db, demo) {
 
 export function createWebsiteApi(env = process.env) {
   const demo = env.BISHOP_DEMO === '1'
+  const catalogReviewPreview = env.BISHOP_CATALOG_REVIEW_PREVIEW === '1'
   const filename = env.BISHOP_DB_PATH || resolve('data', demo ? 'bishop-demo.sqlite' : 'bishop.sqlite')
   const uploadDirectory = resolve(env.BISHOP_UPLOAD_DIR || 'data/uploads')
   if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true, mode: 0o700 })
@@ -181,7 +182,7 @@ export function createWebsiteApi(env = process.env) {
     }
     if (method === 'GET' && pathname === '/api/site') {
       const publicProducts = catalog.products()
-        .filter(item => item.published && item.priceStatus !== 'draft' && (item.priceStatus !== 'approved' || item.priceLKR !== null))
+        .filter(item => item.published && (catalogReviewPreview || (item.priceStatus !== 'draft' && (item.priceStatus !== 'approved' || item.priceLKR !== null))))
         .map(({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }) =>
           ({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }))
       return json(response, { tickets: tickets.board(), products: publicProducts, projects: catalog.portfolio(), demo })
