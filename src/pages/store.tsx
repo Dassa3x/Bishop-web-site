@@ -16,6 +16,7 @@ import { Reveal } from '../components/layout'
 import { WhatsAppIcon, waLink } from '../components/brand'
 import { ProductCard } from '../components/store-card'
 import type { DictKey } from '../lib/i18n'
+import { GamesStore } from '../components/games-store'
 
 const stockOptions: { id: StockFilter; key: DictKey }[] = [
   { id: 'any', key: 'store.stockAny' },
@@ -498,6 +499,7 @@ export default function StorePage() {
           {filterPanel}
         </div>
       </div>
+      <GamesStore />
     </div>
   )
 }

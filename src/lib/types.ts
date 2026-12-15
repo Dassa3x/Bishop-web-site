@@ -62,6 +62,21 @@ export interface Product {
   updated_at: string
 }
 
+export interface Game {
+  id: string
+  name: string
+  description: string
+  size: string
+  priceLKR: number | null
+  image_url: string | null
+  imageAlt: string
+  minimumRequirements: string
+  recommendedRequirements: string
+  installationInfo: string
+  published: boolean
+  updated_at: string
+}
+
 export interface Project {
   id: string
   title: string

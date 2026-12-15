@@ -7,8 +7,9 @@ import { adminDeleteProduct, adminListProducts, adminListTickets, adminSaveProdu
 import { categories, priorities, stages, updateStage } from '../lib/tracking-model'
 import type { AdminTrackingTicket, TicketDraft, TrackingKind } from '../lib/tracking-model'
 import type { Product } from '../lib/types'
+import { GamesAdmin } from '../components/games-admin'
 
-type Panel = 'tracking' | 'store' | 'pulse'
+type Panel = 'tracking' | 'store' | 'games' | 'pulse'
 
 const newTicket = (kind: TrackingKind): TicketDraft => ({
   id: '', ref: '', kind, version: 0, category: Object.keys(categories[kind])[0],
@@ -170,6 +171,7 @@ export default function AdminPage() {
             {([
               ['tracking', t('track.queueTitle'), Wrench],
               ['store', t('admin.tabStore'), Package],
+              ['games', 'Games', Package],
               ['pulse', t('admin.tabPulse'), Sparkles],
             ] as const).map(([id, label, Icon]) => (
               <button key={id} type="button" onClick={() => setPanel(id)} aria-pressed={panel === id} className={'btn btn-sm ' + (panel === id ? 'btn-primary' : 'btn-ghost')}>
@@ -237,6 +239,7 @@ export default function AdminPage() {
           </div>
           {!stock.length && <p className="service-empty">{t('tracker.noMatches')}</p>}
         </>}
+        {panel === 'games' && <GamesAdmin refresh={refresh} />}
         {panel === 'pulse' && (['repair', 'project'] as const).map(type => (
           <section key={type} className="space-y-3">
             <h2 className="text-lg">{t(type === 'repair' ? 'tracker.repairTeam' : 'tracker.softwareTeam')}</h2>

@@ -13,7 +13,7 @@ import type { DictKey } from './i18n'
 import { fetchSite, pulseFromJobs } from './api'
 import { warmRoute } from './warm-route'
 import type { TrackingTicket } from './tracking-model'
-import type { Lang, Product, Project, Pulse } from './types'
+import type { Game, Lang, Product, Project, Pulse } from './types'
 
 type Route =
   | { name: 'home' }
@@ -71,6 +71,7 @@ interface AppContextValue {
   setMenuOpen: (v: boolean) => void
   jobs: TrackingTicket[]
   products: Product[]
+  games: Game[]
   projects: Project[]
   pulse: Pulse
   loading: boolean
@@ -104,6 +105,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [demo, setDemo] = useState(false)
   const [live, setLive] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
+  const [games, setGames] = useState<Game[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -189,6 +191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (request !== refreshRequest.current) return
       setJobs(snapshot.tickets)
       setProducts(snapshot.products)
+      setGames(snapshot.games ?? [])
       setProjects(snapshot.projects)
       setDemo(snapshot.demo)
       setLive(!snapshot.demo)
@@ -243,10 +246,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       lang, setLang, toggleLang, t,
       route, navigate, menuOpen, setMenuOpen,
-      jobs, products, projects, pulse,
+jobs, products, games, projects, pulse,
       loading, error, refresh, demo, live,
     }),
-    [lang, setLang, toggleLang, t, route, navigate, menuOpen, jobs, products, projects, pulse, loading, error, refresh, demo, live],
+    [lang, setLang, toggleLang, t, route, navigate, menuOpen, jobs, products, games, projects, pulse, loading, error, refresh, demo, live],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
