@@ -23,8 +23,10 @@ try {
   const rows = db.prepare("SELECT id, payload FROM catalog WHERE kind = 'product'").all()
   const bySku = new Map(rows.map(row => [JSON.parse(row.payload).sku, row]))
   const insert = db.prepare('INSERT INTO catalog (kind, id, payload) VALUES (?, ?, ?)')
+  const update = db.prepare('UPDATE catalog SET payload = ? WHERE kind = ? AND id = ?')
   let inserted = 0
   let alreadyPresent = 0
+  let imagesAdded = 0
   let removedLegacyDemo = 0
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -35,7 +37,17 @@ try {
     removedLegacyDemo = Number(cleanup.changes)
     for (const input of products) {
       const prior = bySku.get(input.sku)
-      if (prior) { alreadyPresent++; continue }
+      if (prior) {
+        alreadyPresent++
+        const existing = JSON.parse(prior.payload)
+        if (input.imageUrl && !existing.image_url) {
+          existing.image_url = input.imageUrl
+          existing.imageAlt = input.imageAlt || existing.name
+          update.run(JSON.stringify(existing), 'product', prior.id)
+          imagesAdded++
+        }
+        continue
+      }
       const id = 'catalog-' + input.sku.toLowerCase()
       const record = {
         id, sku: input.sku, name: input.name,
@@ -45,7 +57,7 @@ try {
         priceLKR: input.priceLKR,
         priceStatus: input.priceLKR === null ? 'on_request' : 'draft',
         priceBasis: input.priceBasis, stock: input.stock,
-        image_url: null, imageAlt: '', warranty: '',
+        image_url: input.imageUrl || null, imageAlt: input.imageAlt || '', warranty: '',
         featured: false, published: false,
         updated_at: new Date().toISOString(),
       }
@@ -54,6 +66,6 @@ try {
     }
     db.exec('COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
-  console.log(`Catalog import: ${inserted} inserted, ${alreadyPresent} existing SKU rows left untouched, ${removedLegacyDemo} old sample cards removed; source totals ${products.length} SKUs / ${products.reduce((sum, item) => sum + item.stock, 0)} units.`)
+  console.log(`Catalog import: ${inserted} inserted, ${alreadyPresent} existing SKU rows preserved, ${imagesAdded} missing matched photos added, ${removedLegacyDemo} old sample cards removed; source totals ${products.length} SKUs / ${products.reduce((sum, item) => sum + item.stock, 0)} units.`)
   console.log('New rows are unpublished. Draft estimates require admin review before a price can be approved and published.')
 } finally { db.close() }
