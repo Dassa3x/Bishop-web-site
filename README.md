@@ -39,6 +39,18 @@ Static hosting alone can serve the frontend asset files. The service tracker, st
 
 Games are ordinary products in the existing catalog, with `category: Games`, the existing card layout, WhatsApp actions, and the existing Admin → Store product form. No separate game section, page, banner, card style or subcategory is used. Seed the 20 initial entries using `npm run catalog:games`. The SKU/name-based import is idempotent, backs up an existing SQLite database first, preserves existing product records, and migrates any earlier `kind: game` records into standard products. Cover-source references are listed in `scripts/fixtures/game-cover-attributions.csv`. Seed records remain unpublished until the owner verifies legitimate licensed availability, image reuse rights, and exact-edition PC requirements; then edit details/availability and publish from the standard product editor. All prices are blank/contact-for-price and all availability starts at zero to avoid implying stock.
 
+### Review the catalog in VS Code without changing live data
+
+In PowerShell at the repository root, run `npm run catalog:review` to prepare the separate, git-ignored `data/catalog-review-preview.sqlite`. This takes backups as needed, imports both fixtures idempotently, and enables visibility only in that isolated review copy. Then stop the current dev server with Ctrl+C, and run:
+
+```powershell
+$env:BISHOP_DB_PATH = 'data/catalog-review-preview.sqlite'
+$env:BISHOP_CATALOG_REVIEW_PREVIEW = '1'
+npm run dev
+```
+
+Open `http://localhost:5174`, choose **Store** from the menu, and open the category picker to select **Games**. The review database shows draft accessory prices with pending-review labels and game prices as Contact for Price. This review mode is never for production; the SQLite file is local and not committed to Git.
+
 ## Catalog package import and review
 
 The supplied 76-SKU package is stored in `scripts/fixtures/catalog-update-products.json`. With the website database selected through `BISHOP_DB_PATH` (or `.env`), run `npm run catalog:import`. The importer takes a SQLite `VACUUM INTO` backup before any existing database is changed, inserts by SKU, leaves an existing SKU row untouched on repeat runs, and removes only the old deterministic sample product IDs `s1`–`s16` from the previous hardcoded seed. Other existing products remain untouched. Stop the server before running the importer. It does not connect to or depend on the Bishop POS.

@@ -15,6 +15,7 @@
     "test": "node --test scripts/tracking-api.test.mjs",
     "catalog:import": "node --env-file-if-exists=.env scripts/import-catalog.mjs",
     "catalog:games": "node --env-file-if-exists=.env scripts/import-games.mjs",
+    "catalog:review": "node scripts/prepare-catalog-review.mjs",
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
