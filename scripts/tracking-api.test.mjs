@@ -295,3 +295,19 @@ test('games seed as idempotent unpublished standard products without overwriting
     } finally { await app.close() }
   } finally { await rm(directory, { recursive: true, force: true }) }
 })
+
+test('review catalog command prepares an isolated visible review database', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'bishop-review-catalog-'))
+  const database = join(directory, 'review.sqlite')
+  const prepared = spawnSync(process.execPath, ['scripts/prepare-catalog-review.mjs'], { cwd: process.cwd(), env: { ...process.env, BISHOP_REVIEW_DB_PATH: database }, encoding: 'utf8' })
+  try {
+    assert.equal(prepared.status, 0, prepared.stderr + prepared.stdout)
+    const inspect = new DatabaseSync(database)
+    const products = inspect.prepare("SELECT payload FROM catalog WHERE kind='product'").all().map(row => JSON.parse(row.payload))
+    assert.equal(products.length, 96)
+    assert.equal(products.filter(item => item.category === 'Games').length, 20)
+    assert(products.every(item => item.published === true))
+    assert(products.filter(item => item.priceStatus === 'draft').every(item => item.priceLKR !== null))
+    inspect.close()
+  } finally { await rm(directory, { recursive: true, force: true }) }
+})
