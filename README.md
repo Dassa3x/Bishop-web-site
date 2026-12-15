@@ -1,6 +1,6 @@
 # Bishop Technologies website
 
-A bilingual React and Vite site for repairs, custom software, and the hardware catalog. The public service tracker and staff dashboard share a Node.js API and a persistent SQLite database.
+A bilingual React and Vite site for repairs, custom software, the product catalog and customer tracking. Supabase is the production data source; the existing Node/SQLite adapter is retained only for local development and legacy tests. Production builds require Supabase credentials and do not fall back to local SQLite.
 
 ## Local development
 
@@ -19,25 +19,47 @@ Vite runs the API on the same origin as the frontend. Open `http://localhost:517
 npm ci
 npm test
 npm run build
-npm start
 ```
 
-Run `npm start` with the configuration in [`.env.example`](.env.example). Set `ADMIN_INITIAL_PASSWORD` to a unique password of at least 14 characters in the hosting provider's secret manager (not in Git); `ADMIN_USERNAME` defaults to `bishop`. The current implementation provisions credentials from environment variables at server startup. Changing that secret changes the login credential and invalidates existing sessions. The Node server serves `dist/` and `/api/` together. Use an HTTPS reverse proxy with `BISHOP_ORIGIN` set to the public HTTPS origin. Set `BISHOP_DB_PATH` to a file on persistent, access-controlled storage and include it in your backup plan. Deploy one database-backed origin so browser requests, staff sessions and public updates reach the same records.
+Production is a Vite static site plus Supabase Auth, Database and Storage. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project before building. The browser receives only the public anon/publishable key; RLS is mandatory. If Supabase is missing in a production build, dynamic data displays a configuration error and the app does **not** fall back to SQLite.
 
-Static hosting alone can serve the frontend asset files. The service tracker, stock controls and sign-in require the Node server. The site keeps the existing catalog and portfolio as initial content. Staff manage stock through the website.
+`vercel.json` contains the SPA rewrite. Import the migration, disable public signups, create the first Auth user in the Supabase dashboard, set that user's `profiles.role` to `admin`, then configure the Vercel environment and deploy. There are no required serverless API routes: secure tracking lookups use rate-limited Supabase RPCs and admin mutations use the authenticated client under RLS. Local `npm run dev` still has the SQLite adapter for offline development and legacy API tests; do not use it as production data storage.
+
+## Supabase setup and current integration boundary
+
+The initial Supabase implementation is in `supabase/migrations/20261215000100_bishop_website.sql`. It defines normalized catalog and service tables, public-safe catalog views, admin RLS, storage buckets, restricted tracking lookup RPCs, category seeds, and 24 **unpublished** game review records. No stock quantity, price, requirement, artwork, or license availability is invented for those draft games. Apply the migration once after creating a project:
+
+```sh
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+```
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in local `.env` and the frontend hosting environment. The browser anon/publishable key is intended to be public; never use a service-role/secret key in `VITE_*`. Configure Supabase Auth with public signups disabled. Create the first user from Supabase Dashboard → Authentication → Users, then promote only that user's UUID using the SQL editor:
+
+```sql
+update public.profiles set role = 'admin' where id = 'AUTH_USER_UUID';
+```
+
+The auth trigger creates a customer profile for new Auth users. The migration's public views omit exact inventory and private customer/internal fields. Tracking RPCs return progress-only payloads and throttle repeated lookups. Marketing image buckets are public-read; the private attachment bucket is not. Enable Realtime for `products`, `product_images`, `games`, and `game_images` if live catalog refresh is desired.
+
+When configured, the Store and public portfolio read Supabase views. `/admin` uses Supabase Auth and checks the `profiles.role` before showing dashboard tools; product/category/game/service/warranty/settings writes and image uploads use the authenticated session and RLS. Repair/project/warranty lookups use secure RPCs and opaque high-entropy codes. Public tracking boards are not exposed as a list of customer records. The connector currently reports **no Supabase projects**, so this migration has not been applied and no cloud data or images have been uploaded. Until a project is connected and the SQL is applied, end-to-end cloud behavior cannot be verified.
+
+### Spreadsheet template and source data
+
+Download a template with `npm run catalog:template` or from `public/templates/bishop-products-import-template.xlsx`. In Supabase mode, Admin → Import previews, validates, and writes products directly to Supabase; duplicate SKUs are updates with blank-cell preservation. Imports never publish, infer exact stock from coarse availability, approve prices, or download image references; review and approve those separately in Admin. Export is generated from admin cloud records. The normalized 76-SKU fixture exists at `scripts/fixtures/catalog-update-products.json`; original Excel workbooks are not in the checkout. Its 61 draft prices stay proposed until approved and the 15 unpriced products remain Contact for Price. After the migration is applied, `npm run supabase:import:products` can import the fixture using a privately supplied service-role key; this importer is idempotent, preserves existing rows, and leaves all products unpublished. It uploads only ten product images with owner-permission notes. The remaining 66 product photos still require accurate, rights-verified assets. No cloud import has been run because no Supabase project is connected.
 
 ## Tracking
 
-- `/track` has separate software and repair boards, workflow filters, summary counts and tracking-ID lookup. The browser refreshes the boards every 30 seconds while the tab is visible.
-- `/admin` requires a configured staff login. Staff can create and edit tickets, move cards between stages, add customer updates, issue access keys, change public visibility, archive records and manage store items.
-- Public tracking returns anonymized IDs and workflow data. A private access key unlocks the customer-facing ticket and updates. Customer contact information and internal notes are accessible only in the staff dashboard.
-- Demo tickets are opt-in using `BISHOP_DEMO=1`. They use a separate database by default and carry visible demo labels.
+- `/track` provides secure BT repair, SW software-project, and WR warranty code lookups in Supabase mode. Raw tracking codes are generated with cryptographic randomness; only their hashes are used for RPC lookup. Customer details and internal notes are excluded from RPC results.
+- `/admin` requires Supabase Auth and an admin profile. The dashboard covers products, categories, PC games, repairs, software projects, warranties, settings, imports/exports and Storage uploads. Writes are protected by RLS and are read on the public site without a deployment.
+- The local-only test/dev adapter continues to cover the original Node API and SQLite workflow. It is not used as production fallback.
 
-`npm test` exercises the API, staff authorization, public and private payloads, workflow edits and restart persistence. `npm run build` type-checks and bundles the site.
+`npm test` runs API/fixture/security-contract tests and skips live Supabase checks unless `SUPABASE_TEST_URL` and `SUPABASE_TEST_ANON_KEY` are provided. `npm run build` type-checks and bundles the Vercel static app.
 
 ## Games in the Store catalog
 
-Games are ordinary products in the existing catalog, with `category: Games`, the existing card layout, WhatsApp actions, and the existing Admin → Store product form. No separate game section, page, banner, card style or subcategory is used. Seed the 20 initial entries using `npm run catalog:games`. The SKU/name-based import is idempotent, backs up an existing SQLite database first, preserves existing product records, and migrates any earlier `kind: game` records into standard products. Cover-source references are listed in `scripts/fixtures/game-cover-attributions.csv`. Seed records remain unpublished until the owner verifies legitimate licensed availability, image reuse rights, and exact-edition PC requirements; then edit details/availability and publish from the standard product editor. All prices are blank/contact-for-price and all availability starts at zero to avoid implying stock.
+PC Games now appears as a single **All Games** collection inside `/store`, visually consistent with the catalog. The Supabase migration inserts the 24 requested title proposals as unpublished rows with no unverified requirements, prices, or artwork. The legacy SQLite importer (`npm run catalog:games`) is still available for the 20-record preexisting fixture, and leaves them unpublished. Game-cover source references are in `scripts/fixtures/game-cover-attributions.csv`; every listed cover requires owner-rights review before use. Do not publish a game until license availability, cover rights, and edition-specific requirements have been verified.
 
 ### Review the catalog in VS Code without changing live data
 
@@ -50,7 +72,7 @@ $env:BISHOP_CATALOG_REVIEW_PREVIEW = '1'
 npm run dev
 ```
 
-Open `http://localhost:5174`, choose **Store** from the menu, and open the category picker to select **Games**. The review database shows draft accessory prices with pending-review labels and game prices as Contact for Price. This review mode is never for production; the SQLite file is local and not committed to Git.
+Open `http://localhost:5174` and choose **Store**. The review database displays the existing draft catalog from the local SQLite API. This review mode is never for production; the SQLite file is local and not committed to Git.
 
 ## Catalog package import and review
 
@@ -58,7 +80,7 @@ The supplied 76-SKU package is stored in `scripts/fixtures/catalog-update-produc
 
 New package rows start unpublished. The 61 supplied LKR prices are estimates and are marked draft; 15 null prices are marked contact-for-price. Review each item from `/admin`, enter/confirm its price if needed, approve it, and publish it to make it visible publicly. Draft pricing and the package's internal price-basis/image-research fields are not returned by the public catalog API. For a non-production owner review only, `BISHOP_CATALOG_REVIEW_PREVIEW=1` lets published draft estimates appear with an explicit approval-pending label; never enable this flag in production. Ten exact-model, rights-authorized supplier/manufacturer matches are bundled locally for BT-039–BT-042 and BT-066–BT-071; source pages and match notes are in `scripts/fixtures/catalog-image-attributions.csv`. The other 66 records remain on category placeholders until exact model images are found and approved. The admin image upload accepts JPG/PNG/WebP up to 5 MB; use it to replace/add photos and alt text. The importer attaches newly supplied local image paths to existing SKU rows only when their image is blank. Uploaded photos are stored under `BISHOP_UPLOAD_DIR` (default `data/uploads`) and must be backed up with the database. For production, put both the database and upload directory on persistent storage.
 
-The Tech Store now offers department tabs, category filters, product/name/SKU/detail search, availability filtering, price sorting, stock labels, LKR/contact-for-price cards and product-specific WhatsApp inquiries using the site's existing hotline configuration. Changes are saved server-side and public catalog data is read from the database. For hosting existing databases, back them up before deployment; deploy the API and frontend together, configure persistent upload storage, then run the import once. Do not publish draft prices or unapproved images; verify photos and final price decisions before launch.
+The Store preserves the existing department/category filters, search, availability filter, price sorting, LKR/contact-for-price cards and WhatsApp actions. Supabase catalog data is refreshed through the existing 30-second client poll. In configured cloud mode admin writes are direct Supabase operations; in local-only development, the prior Node/SQLite adapter and import tools remain available. Never publish draft prices, unverified game requirements, or unapproved images.
 
 ## Design system
 

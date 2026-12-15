@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { AlertCircle, ArrowRight, Check, ChevronLeft, CircleDashed, Clock3, Code2, LockKeyhole, Search, Wrench, X } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, ChevronLeft, CircleDashed, Clock3, Code2, KeyRound, LockKeyhole, Search, Wrench, X } from 'lucide-react'
 import { BoardFilters, emptyFilters, filterServices, ServiceBoard, ServiceProgress, ServiceStats, ServiceTabs } from '../components/service-board'
 import { TrackSearch } from '../components/track-search'
 import { ApiError, lookupTicket, unlockTicket } from '../lib/api'
@@ -7,8 +7,21 @@ import { fmtDateLong } from '../lib/format'
 import { useApp } from '../lib/store'
 import { categories, findStage, kinds, stages } from '../lib/tracking-model'
 import type { PrivateTrackingTicket, TrackingKind, TrackingTicket } from '../lib/tracking-model'
+import { cloudWarrantyLookup, supabaseConfigured } from '../lib/supabase'
 
 export default function TrackPage({ initialRef }: { initialRef?: string }) {
+  if (supabaseConfigured) return <CloudTrackingPage initialRef={initialRef} />
+  return <ServiceTrackPage initialRef={initialRef} />
+}
+
+function CloudTrackingPage({initialRef}:{initialRef?:string}) {
+  const {t,navigate}=useApp()
+  if(initialRef?.startsWith('WR-')) return <WarrantyLookup reference={initialRef}/>
+  if(initialRef) return <section className="service-page"><header className="service-hero"><div className="wrap py-10"><p className="eyebrow">Secure customer lookup</p><h1 className="mt-2 text-3xl">Service progress</h1></div></header><div className="wrap py-7"><TicketLookup reference={initialRef} onClose={()=>navigate('/track')}/></div></section>
+  return <section className="service-page"><header className="service-hero"><div className="wrap py-10"><p className="eyebrow">{t('nav.track')}</p><h1 className="mt-2 text-3xl">Track a repair, project, or warranty</h1><p className="mt-2 text-slate-body">Enter the secure code supplied by Bishop Technologies. Lookups do not reveal other customer records.</p><div className="mt-5 max-w-xl"><TrackSearch variant="page" prominent/></div></div></header><div className="wrap grid gap-4 py-8 sm:grid-cols-3"><article className="card p-5"><Wrench/><h2 className="mt-3 font-bold">Repair jobs</h2><p className="mt-1 text-sm text-slate-body">Use the BT- tracking code.</p></article><article className="card p-5"><Code2/><h2 className="mt-3 font-bold">Software projects</h2><p className="mt-1 text-sm text-slate-body">Use the SW- tracking code.</p></article><article className="card p-5"><KeyRound/><h2 className="mt-3 font-bold">Warranty</h2><p className="mt-1 text-sm text-slate-body">Use the WR- warranty reference.</p></article></div></section>
+}
+
+function ServiceTrackPage({ initialRef }: { initialRef?: string }) {
   const { t, lang, jobs, loading, error, live, demo, refresh, navigate } = useApp()
   const [kind, setKind] = useState<TrackingKind>(() => initialRef?.startsWith('BT-') ? 'repair' : 'project')
   const [view, setView] = useState<'selection' | 'dashboard'>(() => initialRef ? 'dashboard' : 'selection')
@@ -112,6 +125,13 @@ export default function TrackPage({ initialRef }: { initialRef?: string }) {
       </div>
     </div>
   )
+}
+
+function WarrantyLookup({reference}: {reference:string}) {
+  const [record,setRecord]=useState<Awaited<ReturnType<typeof cloudWarrantyLookup>>|null>(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{let active=true;cloudWarrantyLookup(reference).then(value=>{if(active)setRecord(value)}).catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Warranty lookup failed.')});return()=>{active=false}},[reference])
+  return <section className="service-page"><header className="service-hero"><div className="wrap py-10"><p className="eyebrow">Warranty check</p><h1 className="mt-2 text-3xl">Secure warranty lookup</h1></div></header><div className="wrap py-8"><article className="card mx-auto max-w-xl space-y-3 p-5"><p className="font-mono text-sm">{reference}</p>{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{record&&<><h2 className="text-xl font-bold">{record.item}</h2><p>Status: <strong>{record.status}</strong></p><p>Expiry: {fmtDateLong(record.expiry)}</p><p>Warranty term: {record.months} months from {fmtDateLong(record.date)}</p><p className="whitespace-pre-wrap text-sm text-slate-body">{record.conditions}</p></>}</article></div></section>
 }
 
 function BoardSkeleton() {
@@ -219,7 +239,7 @@ function TicketLookup({ reference, onClose }: { reference: string; onClose: () =
           <div className="space-y-3.5">
             <div className="service-details">
               <p className="text-[13px] text-slate-body">{t('tracker.status')}</p>
-              <p className="mt-1 text-[16px] font-semibold">{stage[lang]}</p>
+              <p className="mt-1 text-[16px] font-semibold">{record.displayStage || stage[lang]}</p>
               <div className="mt-2.5"><ServiceProgress progress={record.progress} /></div>
               {record.dueOn && <p className="mt-2.5 text-[12px] text-slate-body">{t('tracker.estimate')} {fmtDateLong(record.dueOn, lang)}</p>}
             </div>

@@ -73,6 +73,7 @@ export interface TrackingTicket {
   updatedAt: string
   completedAt: string | null
   latestUpdate: CustomerUpdate | null
+  displayStage?: string
   demo: boolean
 }
 
@@ -115,6 +116,6 @@ export const updateStage = <T extends Pick<TrackingTicket, 'kind' | 'stage' | 'p
 
 export const normaliseTrackingRef = (value: string) => {
   const cleaned = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
-  const match = cleaned.match(/^(BT|SW)([A-Z\d]{1,18})$/)
+  const match = cleaned.match(/^(BT|SW|WR)([A-Z\d]{1,64})$/)
   return match ? match[1] + '-' + match[2] : cleaned
 }

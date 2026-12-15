@@ -39,7 +39,7 @@ export interface Job {
 
 export type PriceBand = 'under' | 'mid' | 'high' | 'top'
 
-export type StockFilter = 'any' | 'in' | 'low' | 'out'
+export type StockFilter = 'any' | 'in' | 'out' | 'check'
 
 export interface Product {
   id: string
@@ -52,9 +52,11 @@ export interface Product {
   priceLKR?: number | null
   priceStatus?: 'draft' | 'on_request' | 'approved'
   stock: number
+  availability?: 'in_stock' | 'out_of_stock' | 'check_availability'
   department?: string
   detail?: string
   image_url: string | null
+  image_urls?: string[]
   imageAlt?: string
   warranty: string
   featured: boolean

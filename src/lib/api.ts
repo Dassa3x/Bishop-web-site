@@ -1,5 +1,6 @@
 import type { Product, Project, Pulse } from './types'
 import type { AdminTrackingTicket, PrivateTrackingTicket, TicketDraft, TrackingTicket } from './tracking-model'
+import { cloudTrackingLookup, supabaseConfigured } from './supabase'
 
 type SiteSnapshot = { tickets: TrackingTicket[]; products: Product[]; projects: Project[]; demo: boolean }
 
@@ -25,10 +26,17 @@ async function api<T>(path: string, method = 'GET', body?: unknown, signal?: Abo
 }
 
 export const fetchSite = () => api<SiteSnapshot>('/site')
-export const lookupTicket = (ref: string, signal?: AbortSignal) =>
-  api<TrackingTicket>('/tracking?ref=' + encodeURIComponent(ref), 'GET', undefined, signal)
-export const unlockTicket = (ref: string, key: string, signal?: AbortSignal) =>
-  api<PrivateTrackingTicket>('/tracking/access', 'POST', { ref, key }, signal)
+export async function lookupTicket(ref: string, signal?: AbortSignal): Promise<TrackingTicket> {
+  if (supabaseConfigured) {
+    try { return await cloudTrackingLookup(ref) }
+    catch (error) { throw new ApiError(/too many lookups/i.test(error instanceof Error ? error.message : '') ? 429 : 404, error instanceof Error ? error.message : 'Tracking lookup failed.') }
+  }
+  return api<TrackingTicket>('/tracking?ref=' + encodeURIComponent(ref), 'GET', undefined, signal)
+}
+export async function unlockTicket(ref: string, key: string, signal?: AbortSignal): Promise<PrivateTrackingTicket> {
+  if (supabaseConfigured) return cloudTrackingLookup(ref)
+  return api<PrivateTrackingTicket>('/tracking/access', 'POST', { ref, key }, signal)
+}
 
 export const getSessionEmail = async () => (await api<{ email: string | null }>('/session')).email
 export const signIn = (username: string, password: string) => api<{ email: string }>('/session', 'POST', { username, password })

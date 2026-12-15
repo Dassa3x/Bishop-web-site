@@ -144,6 +144,8 @@ test('catalog visibility requires price review and public payload omits internal
     products = (await app.request('/site')).data.products
     const visible = products.find(product => product.sku === 'BT-TEST')
     assert.equal(visible.priceLKR, 650)
+    assert.equal(visible.availability, 'in_stock')
+    assert(!Object.hasOwn(visible, 'stock'))
     assert(!Object.hasOwn(visible, 'priceBasis'))
     assert.equal((await app.request('/admin/uploads', 'POST', { type: 'image/gif', data: 'R0lGODlh' }, cookie)).status, 400)
   } finally { await app.close() }

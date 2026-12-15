@@ -1,15 +1,19 @@
 # Running Bishop Technologies
 
+## Local development
+
 1. Use Node.js 24.12 or later and run `npm ci`.
-2. Copy `.env.example` to `.env` and set a staff email and a unique password of at least 14 characters. The server keeps staff sign-in disabled until these values are configured.
-3. Run `npm run dev` and open `http://localhost:5174`. Use `/admin` to sign in, then choose Repair Tracking or Software Projects.
-4. Create a ticket. Save the generated tracking ID and private access key, then share them with the customer through a private channel. Staff can replace an access key from the ticket editor.
-5. Use the status selector to move a ticket with the keyboard or on a touch screen. On desktop, you can also drag cards between columns.
+2. For local-only development, leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset. Vite uses the legacy SQLite API for the existing tracker and admin tools. Do not use this mode for production customer data.
+3. Run `npm run dev` and open `http://localhost:5174`.
+4. Run `npm test` and `npm run build` before sharing changes.
 
-Staff who previously created tickets in the same browser and site origin can use **Import previous tickets**. The import leaves records unpublished and preserves old notes as staff-only notes. Issue a fresh customer access key from the ticket editor when the record is ready.
+## Supabase / production
 
-For a local preview with examples, set `BISHOP_DEMO=1` before starting the server. The sample labels and database are distinct from live mode. Omit the setting when operating with real customer records.
+1. Create or connect a Supabase project. Apply `supabase/migrations/20261215000100_bishop_website.sql` using the Supabase CLI.
+2. Disable public Auth signups. Create the administrator in Supabase Auth, then set that user's `profiles.role` to `admin` using the user's actual UUID.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in local `.env` or Vercel project environment variables. Never place a service-role key in the frontend.
+4. The admin signs in at `/admin` with that Supabase account. The cloud dashboard manages catalog data, categories, games, repair jobs, software projects, warranties, imports/exports, settings and Storage files. New tracking codes are shown once at creation; copy and deliver them privately to customers.
+5. Import the 76-product review fixture only after checking your project and backing up data: set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` privately in a one-shot terminal, then run `npm run supabase:import:products`. Rows remain unpublished, estimated prices remain proposals, and only the ten assets with owner-permission notes are uploaded.
+6. Deploy the Vite app to Vercel using `vercel.json`; configure the two `VITE_` values before building. Production deliberately refuses to fall back to SQLite if Supabase configuration is missing.
 
-Run `npm test` and `npm run build` before deploying. Run `npm start` for the compiled website and API, with the database on persistent storage and the site behind HTTPS. See [README.md](README.md) for deployment details.
-
-The business address, hotline and map are maintained in `src/lib/i18n.tsx`. Workflow stages, categories and priorities are maintained in `src/lib/tracking-model.ts`.
+The current Arena Supabase connection has no visible project, so no cloud migration or fixture import has been run yet. Check `README.md` for remaining image-rights/manual review requirements and verification status.
