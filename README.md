@@ -41,7 +41,7 @@ Games are ordinary products in the existing catalog, with `category: Games`, the
 
 ### Review the catalog in VS Code without changing live data
 
-In PowerShell at the repository root, run `npm run catalog:review` to prepare the separate, git-ignored `data/catalog-review-preview.sqlite`. This takes backups as needed, imports both fixtures idempotently, and enables visibility only in that isolated review copy. Then stop the current dev server with Ctrl+C, and run:
+In PowerShell at the repository root, first stop the current dev server with Ctrl+C. Run `npm run catalog:review` to prepare the separate, git-ignored `data/catalog-review-preview.sqlite`. This takes backups as needed, imports both fixtures idempotently, and enables visibility only in that isolated review copy. Then run:
 
 ```powershell
 $env:BISHOP_DB_PATH = 'data/catalog-review-preview.sqlite'
