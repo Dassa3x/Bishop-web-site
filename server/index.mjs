@@ -21,7 +21,7 @@ async function servePage(request, response) {
   const url = new URL(request.url, 'http://localhost')
   const path = decodeURIComponent(url.pathname)
   const isUpload = /^\/uploads\/[a-f0-9]{36}\.(?:jpg|png|webp)$/.test(path)
-  const isAsset = /^\/(?:assets|brand|hero)\//.test(path) || path === '/manifest.webmanifest'
+  const isAsset = /^\/(?:assets|brand|hero|catalog)\//.test(path) || path === '/manifest.webmanifest'
   const file = isUpload ? resolve(uploads, path.slice('/uploads/'.length)) : isAsset ? resolve(root, '.' + path) : resolve(root, 'index.html')
   if ((isUpload ? !file.startsWith(uploads + sep) : !file.startsWith(root + sep)) || ((isAsset || isUpload) && !mime[extname(file)])) {
     response.writeHead(404).end()

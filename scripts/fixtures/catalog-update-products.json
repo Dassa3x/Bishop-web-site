@@ -180,11 +180,12 @@
     "priceStatus": "draft",
     "priceBasis": "Model listing",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-066.webp",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": "https://static-01.daraz.lk/p/d943ac913c0ac18fce33eeb340b192dc.jpg",
     "referencePageUrl": "https://www.daraz.lk/products/aspor-a100-micro-usb-data-cable-fast-charging-i162098547.html",
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20A100%20USB%20to%20Micro%20USB"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20A100%20USB%20to%20Micro%20USB",
+    "imageAlt": "ASPOR A100 3A USB to Micro USB cable"
   },
   {
     "sku": "BT-067",
@@ -197,11 +198,12 @@
     "priceStatus": "draft",
     "priceBasis": "Model listing",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-067.jpg",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": "https://www.ss-sys.com/assets/uploads/3e2e6207b739f9ba66c7fab315ce6799.jpg",
     "referencePageUrl": "https://www.ss-sys.com/product/aspor-iphone-lightning-cable-30a",
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20A101%20USB%20to%20Lightning"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20A101%20USB%20to%20Lightning",
+    "imageAlt": "ASPOR A101 USB to Lightning cable"
   },
   {
     "sku": "BT-068",
@@ -214,11 +216,12 @@
     "priceStatus": "draft",
     "priceBasis": "Model listing",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-068.jpg",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": "https://hightekcomputers.lk/wp-content/uploads/2024/01/Aspor-A102-1M-Type-C-3A-Fast-Charge-Cable.jpg",
     "referencePageUrl": "https://hightekcomputers.lk/product/aspor-a102-type-c-cable/",
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20A102%20USB%20to%20Type-C"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=ASPOR%20A102%20USB%20to%20Type-C",
+    "imageAlt": "ASPOR A102 USB to Type-C cable"
   },
   {
     "sku": "BT-069",
@@ -673,11 +676,12 @@
     "priceStatus": "on_request",
     "priceBasis": "Confirm model price before restocking",
     "stockStatus": "out_of_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-039.png",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": null,
     "referencePageUrl": null,
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=Aspor%20Riding%20Bracket%20A705%20"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=Aspor%20Riding%20Bracket%20A705%20",
+    "imageAlt": "ASPOR A705 motorcycle handlebar phone holder"
   },
   {
     "sku": "BT-004",
@@ -996,11 +1000,12 @@
     "priceStatus": "draft",
     "priceBasis": "Model listing",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-040.png",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": "https://img.yfisher.com/1660285809674.png",
     "referencePageUrl": "https://www.meetion.com/usb-standard-corded-keyboard.html",
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=Meetion%20K100%20Keyboard%20"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=Meetion%20K100%20Keyboard%20",
+    "imageAlt": "Meetion K100 wired USB keyboard"
   },
   {
     "sku": "BT-041",
@@ -1013,11 +1018,12 @@
     "priceStatus": "draft",
     "priceBasis": "Model listing",
     "stockStatus": "in_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-041.jpg",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": "https://cdn11.bigcommerce.com/s-sp9oc95xrw/images/stencil/1280x1280/products/42038/109327/PROtgytttDUCT_IMAGE__54820.1753091550.png?c=2%3Fimbypass%3Don",
     "referencePageUrl": "https://ayoubcomputers.com/jedel-wired-usb-keyboard-black-k13/",
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=Jedel%20K13%20Keyboard%20"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=Jedel%20K13%20Keyboard%20",
+    "imageAlt": "Jedel K13 wired USB keyboard"
   },
   {
     "sku": "BT-042",
@@ -1030,11 +1036,12 @@
     "priceStatus": "draft",
     "priceBasis": "Draft estimate – not verified",
     "stockStatus": "out_of_stock",
-    "imageUrl": null,
+    "imageUrl": "/catalog/BT-042.webp",
     "imageStatus": "awaiting_approved_photo",
     "referenceImageUrl": "https://i.ikman-st.com/twolf-t20-rgb-backlit-keyboard-for-sale-colombo/9bd6fae8-bf9b-4755-adc0-62db6d76d0ce/1200/630/fitted.jpg",
     "referencePageUrl": "https://ikman.lk/en/ad/twolf-t20-rgb-backlit-keyboard-for-sale-colombo",
-    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=T-Wolf%20T20%20Rainbow%20Backlit%20Gaming%20Keyboard%20"
+    "imageSearchUrl": "https://www.google.com/search?tbm=isch&q=T-Wolf%20T20%20Rainbow%20Backlit%20Gaming%20Keyboard%20",
+    "imageAlt": "T-Wolf T20 RGB backlit gaming keyboard"
   },
   {
     "sku": "BT-065",
