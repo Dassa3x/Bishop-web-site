@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path'
 import { createWebsiteApi } from './api.mjs'
 
 const root = resolve('dist')
+const uploads = resolve(process.env.BISHOP_UPLOAD_DIR || 'data/uploads')
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
@@ -19,9 +20,10 @@ async function servePage(request, response) {
   }
   const url = new URL(request.url, 'http://localhost')
   const path = decodeURIComponent(url.pathname)
+  const isUpload = /^\/uploads\/[a-f0-9]{36}\.(?:jpg|png|webp)$/.test(path)
   const isAsset = /^\/(?:assets|brand|hero)\//.test(path) || path === '/manifest.webmanifest'
-  const file = isAsset ? resolve(root, '.' + path) : resolve(root, 'index.html')
-  if (!file.startsWith(root + sep) || (isAsset && !mime[extname(file)])) {
+  const file = isUpload ? resolve(uploads, path.slice('/uploads/'.length)) : isAsset ? resolve(root, '.' + path) : resolve(root, 'index.html')
+  if ((isUpload ? !file.startsWith(uploads + sep) : !file.startsWith(root + sep)) || ((isAsset || isUpload) && !mime[extname(file)])) {
     response.writeHead(404).end()
     return
   }

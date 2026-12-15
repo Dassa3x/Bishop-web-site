@@ -22,7 +22,7 @@ npm run build
 npm start
 ```
 
-Run `npm start` with the configuration in [`.env.example`](.env.example). The Node server serves `dist/` and `/api/` together. Use an HTTPS reverse proxy with `BISHOP_ORIGIN` set to the public HTTPS origin. Set `BISHOP_DB_PATH` to a file on persistent, access-controlled storage and include it in your backup plan. Deploy one database-backed origin so browser requests, staff sessions and public updates reach the same records.
+Run `npm start` with the configuration in [`.env.example`](.env.example). Set `ADMIN_INITIAL_PASSWORD` to a unique password of at least 14 characters in the hosting provider's secret manager (not in Git); `ADMIN_USERNAME` defaults to `bishop`. The current implementation provisions credentials from environment variables at server startup. Changing that secret changes the login credential and invalidates existing sessions. The Node server serves `dist/` and `/api/` together. Use an HTTPS reverse proxy with `BISHOP_ORIGIN` set to the public HTTPS origin. Set `BISHOP_DB_PATH` to a file on persistent, access-controlled storage and include it in your backup plan. Deploy one database-backed origin so browser requests, staff sessions and public updates reach the same records.
 
 Static hosting alone can serve the frontend asset files. The service tracker, stock controls and sign-in require the Node server. The site keeps the existing catalog and portfolio as initial content. Staff manage stock through the website.
 
@@ -34,6 +34,14 @@ Static hosting alone can serve the frontend asset files. The service tracker, st
 - Demo tickets are opt-in using `BISHOP_DEMO=1`. They use a separate database by default and carry visible demo labels.
 
 `npm test` exercises the API, staff authorization, public and private payloads, workflow edits and restart persistence. `npm run build` type-checks and bundles the site.
+
+## Catalog package import and review
+
+The supplied 76-SKU package is stored in `scripts/fixtures/catalog-update-products.json`. With the website database selected through `BISHOP_DB_PATH` (or `.env`), run `npm run catalog:import`. The importer takes a SQLite `VACUUM INTO` backup before any existing database is changed, inserts by SKU, and leaves an existing SKU row untouched on repeat runs. It does not connect to or depend on the Bishop POS.
+
+New package rows start unpublished. The 61 supplied LKR prices are estimates and are marked draft; 15 null prices are marked contact-for-price. Review each item from `/admin`, enter/confirm its price if needed, approve it, and publish it to make it visible publicly. Draft pricing and the package's internal price-basis/image-research fields are not returned by the public catalog API. Images start blank; use the admin image upload (JPG/PNG/WebP, up to 5 MB) with a clear match and rights approval, then add alt text. Uploaded photos are stored under `BISHOP_UPLOAD_DIR` (default `data/uploads`) and must be backed up with the database. For production, put both the database and upload directory on persistent storage.
+
+The Tech Store now offers department tabs, category filters, product/name/SKU/detail search, availability filtering, price sorting, stock labels, LKR/contact-for-price cards and product-specific WhatsApp inquiries using the site's existing hotline configuration. Changes are saved server-side and public catalog data is read from the database. For hosting existing databases, back them up before deployment; deploy the API and frontend together, configure persistent upload storage, then run the import once. Do not publish draft prices or unapproved images; verify photos and final price decisions before launch.
 
 ## Design system
 

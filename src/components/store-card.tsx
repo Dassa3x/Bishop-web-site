@@ -43,7 +43,7 @@ export function ProductThumb({ product, className = '' }: { product: Product; cl
       <div className={`overflow-hidden bg-white ${className}`}>
         <img
           src={product.image_url}
-          alt={product.name}
+          alt={product.imageAlt || product.name}
           loading="lazy"
           className="h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-[1.04]"
         />
@@ -58,8 +58,9 @@ export function ProductThumb({ product, className = '' }: { product: Product; cl
     >
       <div className="absolute inset-0 circuit-light opacity-30" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_18%,rgba(255,255,255,.16),transparent_60%)]" />
-      <span className="relative text-[22px] tracking-[0.16em] text-white/30" style={{ fontWeight: 800 }}>
+      <span className="relative flex flex-col items-center gap-1 text-[22px] tracking-[0.16em] text-white/55" style={{ fontWeight: 800 }}>
         {initials}
+        <small className="text-[9px] tracking-normal text-white/65">Photo coming soon</small>
       </span>
       <Package className="absolute bottom-2.5 right-2.5 text-white/20" size={14} />
     </div>
@@ -73,13 +74,15 @@ export function orderLink(
 ) {
   const tr = t as unknown as (key: string, vars?: Record<string, string | number>) => string
   const inStock = product.stock > 0
-  const message = inStock
+  const contactPrice = product.priceStatus === 'on_request' || product.priceLKR === null
+  const price = product.priceLKR ?? product.price
+  const message = inStock && !contactPrice
     ? tr('store.waMessage', {
         name: product.name,
         sku: product.sku,
-        price: new Intl.NumberFormat('en-LK').format(product.price),
+        price: new Intl.NumberFormat('en-LK').format(price),
       })
-    : tr('store.waAskMessage', { name: product.name, sku: product.sku })
+    : `Hi Bishop Technologies, please confirm ${inStock ? 'price and availability' : 'restock'} for ${product.name} (${product.sku}).`
   void lang
   return { href: waLink(message), inStock }
 }
@@ -88,6 +91,8 @@ export function ProductCard({ product }: { product: Product }) {
   const { t, lang } = useApp()
   const { href, inStock } = orderLink(product, lang, t as never)
   const name = lang === 'si' ? product.name_si || product.name : product.name
+  const contactPrice = product.priceStatus === 'on_request' || product.priceLKR === null
+  const displayPrice = product.priceLKR ?? product.price
 
   return (
     <article className="card card-hover group flex h-full flex-col overflow-hidden">
@@ -111,8 +116,7 @@ export function ProductCard({ product }: { product: Product }) {
         </h3>
         <div className="mt-auto flex items-end justify-between gap-1.5 pt-2.5">
           <p className="whitespace-nowrap font-tabular text-[15px] leading-none text-ink" style={{ fontWeight: 700 }}>
-            <span className="text-[10px] text-muted">Rs </span>
-            {cardPrice(product.price)}
+            {contactPrice ? <span className="text-[12px]">Contact for price</span> : <><span className="text-[10px] text-muted">LKR </span>{cardPrice(displayPrice)}</>}
           </p>
           <p className="pb-0.5 font-tabular text-[8.5px] leading-none text-muted/70">{product.sku}</p>
         </div>
@@ -128,7 +132,7 @@ export function ProductCard({ product }: { product: Product }) {
           style={{ fontWeight: 640 }}
         >
           <WhatsAppIcon size={12} className="shrink-0" />
-          <span className="truncate">{inStock ? t('store.order') : t('store.notify')}</span>
+          <span className="truncate">{!inStock ? t('store.notify') : contactPrice ? 'Ask on WhatsApp' : t('store.order')}</span>
         </a>
       </div>
     </article>

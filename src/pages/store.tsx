@@ -46,6 +46,7 @@ type Panel = 'filters' | 'categories'
 export default function StorePage() {
   const { t, products, loading } = useApp()
   const [query, setQuery] = useState<StoreQuery>(DEFAULT_QUERY)
+  const [department, setDepartment] = useState('')
   const [openPanel, setOpenPanel] = useState<Panel | null>(null)
 
   const patch = (p: Partial<StoreQuery>) => setQuery((q) => ({ ...q, ...p }))
@@ -53,7 +54,7 @@ export default function StorePage() {
   const togglePanel = (p: Panel) => setOpenPanel((cur) => (cur === p ? null : p))
   const closePanel = () => setOpenPanel(null)
 
-  const resetAll = () => setQuery(DEFAULT_QUERY)
+  const resetAll = () => { setQuery(DEFAULT_QUERY); setDepartment('') }
   const resetFilters = () => setQuery((q) => ({ ...q, categories: [], band: 'any', stock: 'any' }))
 
   const categorySelected = query.categories[0] ?? 'all'
@@ -95,15 +96,16 @@ export default function StorePage() {
 
   const categoryCounts = useMemo(() => {
     const map = new Map<string, number>()
-    products.forEach((p) => map.set(p.category, (map.get(p.category) || 0) + 1))
+    products.filter(p => !department || p.department === department).forEach((p) => map.set(p.category, (map.get(p.category) || 0) + 1))
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
-  }, [products])
+  }, [products, department])
 
   const results = useMemo(() => {
     const q = query.search.trim().toLowerCase()
     const list = products.filter((p) => {
+      if (department && p.department !== department) return false
       if (query.categories.length > 0 && !query.categories.includes(p.category)) return false
-      if (query.band !== 'any' && priceBandOf(p.price) !== query.band) return false
+      if (query.band !== 'any' && (p.priceStatus === 'on_request' || priceBandOf(p.priceLKR ?? p.price) !== query.band)) return false
       if (query.stock !== 'any' && stockState(p) !== query.stock) return false
       if (!q) return true
       return (
@@ -111,16 +113,17 @@ export default function StorePage() {
         p.name_si.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
+        p.category.toLowerCase().includes(q) ||
+        (p.detail || '').toLowerCase().includes(q)
       )
     })
     switch (query.sort) {
-      case 'low': return [...list].sort((a, b) => a.price - b.price)
-      case 'high': return [...list].sort((a, b) => b.price - a.price)
+      case 'low': return [...list].sort((a, b) => (a.priceStatus === 'on_request' ? Infinity : a.priceLKR ?? a.price) - (b.priceStatus === 'on_request' ? Infinity : b.priceLKR ?? b.price))
+      case 'high': return [...list].sort((a, b) => (b.priceStatus === 'on_request' ? -1 : b.priceLKR ?? b.price) - (a.priceStatus === 'on_request' ? -1 : a.priceLKR ?? a.price))
       case 'name': return [...list].sort((a, b) => a.name.localeCompare(b.name))
       default: return [...list].sort((a, b) => Number(b.featured) - Number(a.featured) || (a.updated_at < b.updated_at ? 1 : -1))
     }
-  }, [products, query])
+  }, [products, query, department])
 
   const activeFilterCount =
     (query.categories.length > 0 ? 1 : 0) + (query.band !== 'any' ? 1 : 0) + (query.stock !== 'any' ? 1 : 0)
@@ -224,7 +227,7 @@ export default function StorePage() {
       <p className="px-3 pb-1.5 pt-2 text-[10px] uppercase tracking-[0.1em] text-muted" style={{ fontWeight: 620 }}>
         {t('store.category')}
       </p>
-      {[{ id: 'all', count: products.length } as { id: string; count: number }, ...categoryCounts.map(([id, count]) => ({ id, count }))].map(({ id, count }) => {
+      {[{ id: 'all', count: products.filter(p => !department || p.department === department).length } as { id: string; count: number }, ...categoryCounts.map(([id, count]) => ({ id, count }))].map(({ id, count }) => {
         const active = categorySelected === id
         return (
           <button
@@ -260,6 +263,13 @@ export default function StorePage() {
 
       <div className="sticky top-[66px] z-30 border-b border-line bg-white/90 glass sm:top-[74px]">
         <div className="wrap py-3">
+          <div className="mb-2 flex gap-2 overflow-x-auto" role="tablist" aria-label="Product departments">
+            {[['', 'All departments'], ['Mobile Accessories', 'Mobile Accessories'], ['Computer & Laptop Accessories', 'Computer & Laptop Accessories']].map(([id, label]) => (
+              <button key={id || 'all'} type="button" role="tab" aria-selected={department === id} onClick={() => { setDepartment(id); patch({ categories: [] }) }} className={'shrink-0 rounded-full border px-3 py-2 text-xs font-semibold transition ' + (department === id ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink')}>
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
             {/* search */}
             <div className="relative min-w-0 flex-1">
