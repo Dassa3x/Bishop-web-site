@@ -1,12 +1,25 @@
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer, type PreviewServer } from 'vite'
+import { createReadStream, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 function websiteApi(env: Record<string, string>): Plugin {
   const attach = async (server: ViteDevServer | PreviewServer) => {
     const { createWebsiteApi } = await import('./server/api.mjs')
-    const api = createWebsiteApi({ ...env, ...process.env })
+    const runtimeEnv = { ...env, ...process.env }
+    const api = createWebsiteApi(runtimeEnv)
     server.middlewares.use(api.middleware)
+    const uploadDirectory = resolve(runtimeEnv.BISHOP_UPLOAD_DIR || 'data/uploads')
+    server.middlewares.use((request, response, next) => {
+      const match = request.url?.split('?')[0].match(/^\/uploads\/([a-f0-9]{36}\.(?:jpg|png|webp))$/)
+      if (!match) return next()
+      const file = resolve(uploadDirectory, match[1])
+      if (!file.startsWith(uploadDirectory + '/') || !existsSync(file)) { response.writeHead(404).end(); return }
+      const type = file.endsWith('.jpg') ? 'image/jpeg' : file.endsWith('.png') ? 'image/png' : 'image/webp'
+      response.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400' })
+      createReadStream(file).pipe(response)
+    })
     server.httpServer?.once('close', api.close)
   }
   return { name: 'bishop-website-api', configureServer: attach, configurePreviewServer: attach }

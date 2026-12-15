@@ -31,7 +31,7 @@ export const unlockTicket = (ref: string, key: string, signal?: AbortSignal) =>
   api<PrivateTrackingTicket>('/tracking/access', 'POST', { ref, key }, signal)
 
 export const getSessionEmail = async () => (await api<{ email: string | null }>('/session')).email
-export const signIn = (email: string, password: string) => api<{ email: string }>('/session', 'POST', { email, password })
+export const signIn = (username: string, password: string) => api<{ email: string }>('/session', 'POST', { username, password })
 export const signOut = () => api('/session', 'DELETE')
 
 export const adminListTickets = () => api<AdminTrackingTicket[]>('/admin/tickets')
@@ -42,6 +42,7 @@ export const adminSaveTicket = (ticket: TicketDraft) => {
 export const adminListProducts = () => api<Product[]>('/admin/products')
 export const adminSaveProduct = (product: Product) => api<Product>('/admin/products/' + encodeURIComponent(product.id), 'PUT', product)
 export const adminDeleteProduct = (id: string) => api('/admin/products/' + encodeURIComponent(id), 'DELETE')
+export const adminUploadProductImage = (type: string, data: string) => api<{ image_url: string }>('/admin/uploads', 'POST', { type, data })
 
 export function pulseFromJobs(jobs: TrackingTicket[]): Pulse {
   const weekAgo = Date.now() - 7 * 86_400_000

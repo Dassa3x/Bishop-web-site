@@ -13,6 +13,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test scripts/tracking-api.test.mjs",
+    "catalog:import": "node --env-file-if-exists=.env scripts/import-catalog.mjs",
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {

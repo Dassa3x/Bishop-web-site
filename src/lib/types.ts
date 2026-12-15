@@ -49,8 +49,13 @@ export interface Product {
   category: string
   brand: string
   price: number
+  priceLKR?: number | null
+  priceStatus?: 'draft' | 'on_request' | 'approved'
   stock: number
+  department?: string
+  detail?: string
   image_url: string | null
+  imageAlt?: string
   warranty: string
   featured: boolean
   published: boolean

@@ -3,7 +3,7 @@ import { AlertTriangle, Archive, Check, Clipboard, LogOut, Package, Plus, Refres
 import { BoardFilters, emptyFilters, filterServices, ServiceBoard, ServiceStats, ServiceTabs } from '../components/service-board'
 import { useApp } from '../lib/store'
 import { readLegacyTickets } from '../lib/legacy-tracking'
-import { adminDeleteProduct, adminListProducts, adminListTickets, adminSaveProduct, adminSaveTicket, ApiError, getSessionEmail, signIn, signOut } from '../lib/api'
+import { adminDeleteProduct, adminListProducts, adminListTickets, adminSaveProduct, adminSaveTicket, adminUploadProductImage, ApiError, getSessionEmail, signIn, signOut } from '../lib/api'
 import { categories, priorities, stages, updateStage } from '../lib/tracking-model'
 import type { AdminTrackingTicket, TicketDraft, TrackingKind } from '../lib/tracking-model'
 import type { Product } from '../lib/types'
@@ -20,8 +20,8 @@ const newTicket = (kind: TrackingKind): TicketDraft => ({
 
 const emptyProduct = (): Product => ({
   id: crypto.randomUUID(), name: '', name_si: '', sku: '', category: 'Accessories',
-  brand: '', price: 0, stock: 0, image_url: null, warranty: '', featured: false,
-  published: true, updated_at: new Date().toISOString(),
+  brand: '', price: 0, priceLKR: 0, priceStatus: 'draft', stock: 0, department: 'Mobile Accessories', detail: '', image_url: null, imageAlt: '', warranty: '', featured: false,
+  published: false, updated_at: new Date().toISOString(),
 })
 
 export default function AdminPage() {
@@ -227,7 +227,7 @@ export default function AdminPage() {
               <article className="card min-w-0 space-y-2 p-4" key={product.id}>
                 <p className="text-[11px] text-muted">{product.sku}</p>
                 <h2 className="text-[16px]">{product.name}</h2>
-                <p className="text-[12px] text-slate-body">{product.category} · {product.stock} {t('store.inStock')} · Rs {product.price.toLocaleString('en-LK')}</p>
+                <p className="text-[12px] text-slate-body">{product.department ? `${product.department} · ` : ''}{product.category} · {product.stock} units · {product.priceLKR == null ? 'Contact for price' : `${product.priceStatus === 'draft' ? 'Draft estimate: ' : 'LKR '}${product.priceLKR.toLocaleString('en-LK')}`} · {product.published ? 'Published' : 'Hidden'}</p>
                 <div className="flex gap-2">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setNotice(null); setEditingProduct(product) }}>{t('admin.edit')}</button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => deleteProduct(product)} disabled={busy} aria-label={t('admin.delete')}><Trash2 size={14} /></button>
@@ -451,16 +451,16 @@ function SignInCard({ onSignedIn }: { onSignedIn: (email: string) => void }) {
 
         <form onSubmit={submit} className="mt-5 space-y-3">
           <div>
-            <label htmlFor="admin-email" className="label">{t('admin.email')}</label>
+            <label htmlFor="admin-email" className="label">Username</label>
             <input
               id="admin-email"
-              type="email"
+              type="text"
               required
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="field text-[14px]"
-              placeholder="partner@bishoptechnologies.lk"
+              placeholder="bishop"
             />
           </div>
           <div>
@@ -502,6 +502,25 @@ function ProductEditor({
 }) {
   const { t } = useApp()
   const [draft, setDraft] = useState<Product>(product)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const upload = async (file?: File) => {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5_000_000) {
+      setUploadError('Use a JPG, PNG or WebP image up to 5 MB.')
+      return
+    }
+    setUploading(true); setUploadError('')
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader(); reader.onerror = () => reject(new Error('Could not read image.'))
+        reader.onload = () => resolve(String(reader.result)); reader.readAsDataURL(file)
+      })
+      const result = await adminUploadProductImage(file.type, dataUrl.split(',')[1])
+      setDraft(current => ({ ...current, image_url: result.image_url, imageAlt: current.imageAlt || current.name }))
+    } catch (error) { setUploadError(error instanceof Error ? error.message : 'Upload failed.') }
+    finally { setUploading(false) }
+  }
 
   return (
     <Modal
@@ -510,7 +529,7 @@ function ProductEditor({
       actions={
         <>
           <button type="button" onClick={onClose} className="btn btn-ghost flex-1">{t('common.close')}</button>
-          <button type="button" disabled={busy} onClick={() => onSave(draft)} className="btn btn-primary flex-1">
+          <button type="button" disabled={busy || uploading} onClick={() => onSave(draft)} className="btn btn-primary flex-1">
             <Save size={15} />
             {busy ? t('admin.saving') : t('admin.save')}
           </button>
@@ -545,8 +564,8 @@ function ProductEditor({
               type="number"
               min={0}
               className="field font-tabular text-[13px]"
-              value={draft.price}
-              onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })}
+              value={draft.priceLKR ?? ''}
+              onChange={(e) => setDraft({ ...draft, price: Number(e.target.value || 0), priceLKR: e.target.value === '' ? null : Number(e.target.value) })}
             />
           </div>
           <div>
@@ -565,21 +584,37 @@ function ProductEditor({
             <input id="p-cat" className="field text-[13px]" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="label" htmlFor="p-warranty">{t('store.warranty')}</label>
-            <input id="p-warranty" className="field text-[13px]" value={draft.warranty} onChange={(e) => setDraft({ ...draft, warranty: e.target.value })} />
+        <div>
+          <label className="label" htmlFor="p-department">Department</label>
+          <select id="p-department" className="field text-[13px]" value={draft.department || ''} onChange={e => setDraft({ ...draft, department: e.target.value })}>
+            <option>Mobile Accessories</option><option>Computer &amp; Laptop Accessories</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="p-detail">Product details</label>
+          <textarea id="p-detail" className="field text-[13px]" rows={2} maxLength={500} value={draft.detail || ''} onChange={e => setDraft({ ...draft, detail: e.target.value })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="p-image-file">Product photo (JPG, PNG or WebP; max 5 MB)</label>
+          <input id="p-image-file" type="file" accept="image/jpeg,image/png,image/webp" className="field text-[12px]" disabled={uploading} onChange={e => void upload(e.target.files?.[0])} />
+          {uploading && <p className="mt-1 text-xs text-muted">Uploading photo…</p>}
+          {uploadError && <p role="alert" className="mt-1 text-xs text-red-700">{uploadError}</p>}
+          {draft.image_url && <img src={draft.image_url} alt={draft.imageAlt || draft.name} className="mt-2 h-28 w-36 rounded-lg border border-line bg-white object-contain p-1" />}
+          <div className="mt-2 grid grid-cols-2 gap-2.5">
+            <input aria-label="Image alt text" className="field text-[12px]" placeholder="Accessible image description" value={draft.imageAlt || ''} onChange={e => setDraft({ ...draft, imageAlt: e.target.value })} />
+            <input aria-label="Image URL (optional)" className="field text-[12px]" placeholder="Or approved HTTPS image URL" value={draft.image_url || ''} onChange={e => setDraft({ ...draft, image_url: e.target.value || null })} />
           </div>
-          <div>
-            <label className="label" htmlFor="p-image">{t('admin.image')}</label>
-            <input
-              id="p-image"
-              className="field text-[12px]"
-              placeholder="https://…"
-              value={draft.image_url || ''}
-              onChange={(e) => setDraft({ ...draft, image_url: e.target.value || null })}
-            />
-          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="p-warranty">{t('store.warranty')}</label>
+          <input id="p-warranty" className="field text-[13px]" value={draft.warranty} onChange={(e) => setDraft({ ...draft, warranty: e.target.value })} />
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-900">
+          Imported values are estimates. Review the selling price before approval. Draft estimates are hidden from the public store.
+          <label className="mt-2 flex items-center gap-2 font-semibold">
+            <input type="checkbox" checked={draft.priceStatus === 'approved' || draft.priceStatus === 'on_request'} onChange={e => setDraft({ ...draft, priceStatus: e.target.checked ? (draft.priceLKR == null ? 'on_request' : 'approved') : 'draft' })} className="h-4 w-4 accent-[#1B5E4B]" />
+            Approve price / mark contact-for-price
+          </label>
         </div>
         <div className="flex flex-wrap gap-3">
           <label className="flex items-center gap-2 text-[12.5px] text-slate-body">

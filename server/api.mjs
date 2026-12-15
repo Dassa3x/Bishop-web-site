@@ -1,5 +1,5 @@
 import { randomBytes, scrypt as derive, scryptSync, timingSafeEqual } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
@@ -16,7 +16,7 @@ function json(response, data, status = 200, additionalHeaders = {}) {
   response.end(JSON.stringify(data))
 }
 
-async function readBody(request) {
+async function readBody(request, maximum = 96_000) {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw new HttpError(415, 'Send JSON data.')
   }
@@ -24,9 +24,9 @@ async function readBody(request) {
   const chunks = []
   for await (const chunk of request) {
     length += chunk.length
-    if (length <= 96_000) chunks.push(chunk)
+    if (length <= maximum) chunks.push(chunk)
   }
-  if (length > 96_000) throw new HttpError(413, 'The request is too large.')
+  if (length > maximum) throw new HttpError(413, 'The request is too large.')
   try {
     const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     if (value && typeof value === 'object' && !Array.isArray(value)) return value
@@ -55,7 +55,7 @@ function createRateLimiter() {
   }
 }
 
-function createCatalog(db) {
+function createCatalog(db, demo) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS catalog (kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (kind, id));' +
     'CREATE TABLE IF NOT EXISTS catalog_meta (id INTEGER PRIMARY KEY);'
@@ -64,8 +64,11 @@ function createCatalog(db) {
   db.exec('BEGIN IMMEDIATE')
   try {
     if (!db.prepare('SELECT id FROM catalog_meta WHERE id = 1').get()) {
-      for (const product of demoProducts) upsert.run('product', product.id, JSON.stringify(product))
-      for (const project of demoProjects) upsert.run('project', project.id, JSON.stringify(project))
+      // Sample catalog content is strictly opt-in; live installations start empty.
+      if (demo) {
+        for (const product of demoProducts) upsert.run('product', product.id, JSON.stringify(product))
+        for (const project of demoProjects) upsert.run('project', project.id, JSON.stringify(project))
+      }
       db.exec('INSERT INTO catalog_meta (id) VALUES (1)')
     }
     db.exec('COMMIT')
@@ -82,12 +85,22 @@ function createCatalog(db) {
     saveProduct: (draft, id) => {
       const rawUrl = textField(draft.image_url ?? '', 2000, 'image link')
       if (rawUrl && !/^https?:\/\//i.test(rawUrl) && !/^\/(?!\/)/.test(rawUrl)) throw new HttpError(400, 'Enter a valid image link.')
-      if (!Number.isFinite(draft.price) || !Number.isFinite(draft.stock)) throw new HttpError(400, 'Enter a valid price and stock count.')
+      if (!Number.isFinite(draft.price) || !Number.isFinite(draft.stock) || !Number.isInteger(draft.stock) || draft.stock < 0) throw new HttpError(400, 'Enter a valid price and whole-number stock count.')
+      const sku = textField(draft.sku, 80, 'SKU', true)
+      const duplicate = db.prepare("SELECT id, payload FROM catalog WHERE kind = 'product' AND id <> ?").all(id)
+        .some(row => JSON.parse(row.payload).sku?.toLowerCase() === sku.toLowerCase())
+      if (duplicate) throw new HttpError(409, 'That SKU is already assigned to another product.')
+      if (draft.priceLKR !== null && draft.priceLKR !== undefined && (!Number.isFinite(draft.priceLKR) || draft.priceLKR < 0)) throw new HttpError(400, 'Enter a valid LKR price.')
       const product = {
         id,
         name: textField(draft.name, 160, 'product name', true),
-        name_si: textField(draft.name_si, 160, 'product name'),
+        name_si: textField(draft.name_si ?? '', 160, 'product name'),
         sku: textField(draft.sku, 80, 'SKU'),
+        department: textField(draft.department ?? '', 120, 'department'),
+        detail: textField(draft.detail ?? '', 500, 'product details'),
+        imageAlt: textField(draft.imageAlt ?? '', 240, 'image description'),
+        priceLKR: draft.priceLKR === null ? null : Math.max(0, Math.round(draft.priceLKR ?? draft.price)),
+        priceStatus: ['draft', 'on_request', 'approved'].includes(draft.priceStatus) ? draft.priceStatus : 'approved',
         category: textField(draft.category, 120, 'category'),
         brand: textField(draft.brand, 120, 'brand'),
         warranty: textField(draft.warranty, 160, 'warranty'),
@@ -107,7 +120,9 @@ function createCatalog(db) {
 export function createWebsiteApi(env = process.env) {
   const demo = env.BISHOP_DEMO === '1'
   const filename = env.BISHOP_DB_PATH || resolve('data', demo ? 'bishop-demo.sqlite' : 'bishop.sqlite')
+  const uploadDirectory = resolve(env.BISHOP_UPLOAD_DIR || 'data/uploads')
   if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true, mode: 0o700 })
+  mkdirSync(uploadDirectory, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(filename)
   db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS website_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);")
   const mode = demo ? 'demo' : 'live'
@@ -117,12 +132,13 @@ export function createWebsiteApi(env = process.env) {
     throw new Error('Use separate SQLite files for demo and live records.')
   }
   const tickets = createTrackingStore(db, demo)
-  const catalog = createCatalog(db)
+  const catalog = createCatalog(db, demo)
 
-  const email = env.BISHOP_ADMIN_EMAIL?.trim().toLowerCase()
-  const password = env.BISHOP_ADMIN_PASSWORD
-  if ((email || password) && (!email || !password || password.length < 14)) {
-    throw new Error('Configure BISHOP_ADMIN_EMAIL and a BISHOP_ADMIN_PASSWORD of at least 14 characters.')
+  const username = (env.ADMIN_USERNAME || 'bishop').trim().toLowerCase()
+  const email = env.BISHOP_ADMIN_EMAIL?.trim().toLowerCase() || username
+  const password = env.ADMIN_INITIAL_PASSWORD || env.BISHOP_ADMIN_PASSWORD
+  if ((env.ADMIN_INITIAL_PASSWORD || env.BISHOP_ADMIN_EMAIL || env.BISHOP_ADMIN_PASSWORD) && (!email || !password || password.length < 14)) {
+    throw new Error('Configure ADMIN_INITIAL_PASSWORD with at least 14 characters (or the legacy BISHOP_ADMIN_* variables).')
   }
   const expectedOrigin = env.BISHOP_ORIGIN ? new URL(env.BISHOP_ORIGIN).origin : null
   const secureCookie = expectedOrigin?.startsWith('https://') ? '; Secure' : ''
@@ -164,7 +180,11 @@ export function createWebsiteApi(env = process.env) {
       if (request.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Cross-site requests are unavailable.')
     }
     if (method === 'GET' && pathname === '/api/site') {
-      return json(response, { tickets: tickets.board(), products: catalog.products().filter(item => item.published), projects: catalog.portfolio(), demo })
+      const publicProducts = catalog.products()
+        .filter(item => item.published && item.priceStatus !== 'draft' && (item.priceStatus !== 'approved' || item.priceLKR !== null))
+        .map(({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }) =>
+          ({ id, name, name_si, sku, category, brand, price, priceLKR, stock, image_url, imageAlt, featured, published, updated_at, department, detail, priceStatus }))
+      return json(response, { tickets: tickets.board(), products: publicProducts, projects: catalog.portfolio(), demo })
     }
     if (method === 'GET' && pathname === '/api/tracking') {
       return json(response, tickets.lookup(url.searchParams.get('ref') ?? ''))
@@ -181,10 +201,10 @@ export function createWebsiteApi(env = process.env) {
       if (!verifier) throw new HttpError(503, 'Staff sign-in has not been configured.')
       limit(request, 'staff-login', 18)
       const submitted = await readBody(request)
-      const login = textField(submitted.email, 254, 'email', true).toLowerCase()
+      const login = textField(submitted.username ?? submitted.email, 254, 'username', true).toLowerCase()
       textField(submitted.password, 512, 'password', true)
       const candidate = await scrypt(submitted.password, salt, 64)
-      if (!timingSafeEqual(candidate, verifier) || login !== email) throw new HttpError(401, 'Email or password is incorrect.')
+      if (!timingSafeEqual(candidate, verifier) || login !== email) throw new HttpError(401, 'Username or password is incorrect.')
       clearExpiredSessions.run(Date.now())
       clearSession.run(sessionHash(request))
       const token = randomBytes(32).toString('base64url')
@@ -199,6 +219,21 @@ export function createWebsiteApi(env = process.env) {
       if (!signedIn(request)) throw new HttpError(401, 'Sign in to access staff records.')
       if (method === 'GET' && pathname === '/api/admin/tickets') return json(response, tickets.all())
       if (method === 'GET' && pathname === '/api/admin/products') return json(response, catalog.products())
+      if (method === 'POST' && pathname === '/api/admin/uploads') {
+        const upload = await readBody(request, 7_000_000)
+        const formats = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }
+        const extension = formats[upload.type]
+        if (!extension || typeof upload.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(upload.data)) throw new HttpError(400, 'Choose a JPG, PNG or WebP product image.')
+        const bytes = Buffer.from(upload.data, 'base64')
+        if (!bytes.length || bytes.length > 5_000_000) throw new HttpError(413, 'Product images must be 5 MB or smaller.')
+        const signatures = { 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/webp': [0x52, 0x49, 0x46, 0x46] }
+        const matchesSignature = signatures[upload.type].every((byte, index) => bytes[index] === byte)
+        const validWebp = upload.type !== 'image/webp' || bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+        if (!matchesSignature || !validWebp) throw new HttpError(400, 'The uploaded file does not match its declared image format.')
+        const name = randomBytes(18).toString('hex') + extension
+        writeFileSync(resolve(uploadDirectory, name), bytes, { flag: 'wx', mode: 0o600 })
+        return json(response, { image_url: '/uploads/' + name })
+      }
       if (method === 'POST' && pathname === '/api/admin/tickets') return json(response, tickets.save(await readBody(request)), 201)
       const ticket = pathname.match(/^\/api\/admin\/tickets\/([a-z0-9-]{1,80})$/i)
       if (method === 'PUT' && ticket) return json(response, tickets.save(await readBody(request), ticket[1]))

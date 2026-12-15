@@ -114,6 +114,40 @@ test('staff changes persist and public and private views expose only their own f
   }
 })
 
+test('live catalog starts empty and sample catalog is opt-in', async () => {
+  const live = await start({ BISHOP_DB_PATH: ':memory:', ADMIN_INITIAL_PASSWORD: password })
+  try {
+    const snapshot = (await live.request('/site')).data
+    assert.deepEqual(snapshot.products, [])
+    assert.deepEqual(snapshot.projects, [])
+    assert.equal(snapshot.demo, false)
+    const login = await live.request('/session', 'POST', { username: 'bishop', password })
+    assert.equal(login.status, 200)
+  } finally {
+    await live.close()
+  }
+})
+
+test('catalog visibility requires price review and public payload omits internal pricing research', async () => {
+  const app = await start({ BISHOP_DB_PATH: ':memory:', ADMIN_INITIAL_PASSWORD: password, BISHOP_UPLOAD_DIR: 'data/test-catalog-uploads' })
+  try {
+    assert.equal((await app.request('/admin/products')).status, 401)
+    const session = await app.request('/session', 'POST', { username: 'bishop', password })
+    const cookie = session.headers.get('set-cookie').split(';')[0]
+    const base = { id: 'catalog-bt-test', name: 'Test item', name_si: '', sku: 'BT-TEST', category: 'Audio', department: 'Mobile Accessories', brand: '', price: 650, priceLKR: 650, priceStatus: 'draft', priceBasis: 'PRIVATE BASIS', detail: '', stock: 2, image_url: null, imageAlt: '', warranty: '', featured: false, published: true, updated_at: new Date().toISOString() }
+    assert.equal((await app.request('/admin/products/' + base.id, 'PUT', base, cookie)).status, 200)
+    let products = (await app.request('/site')).data.products
+    assert(!products.some(product => product.sku === 'BT-TEST'))
+    const approved = { ...base, priceStatus: 'approved' }
+    assert.equal((await app.request('/admin/products/' + base.id, 'PUT', approved, cookie)).status, 200)
+    products = (await app.request('/site')).data.products
+    const visible = products.find(product => product.sku === 'BT-TEST')
+    assert.equal(visible.priceLKR, 650)
+    assert(!Object.hasOwn(visible, 'priceBasis'))
+    assert.equal((await app.request('/admin/uploads', 'POST', { type: 'image/gif', data: 'R0lGODlh' }, cookie)).status, 400)
+  } finally { await app.close() }
+})
+
 test('service workflows match the public dashboard columns', () => {
   assert.deepEqual(stages.repair.map(stage => stage.en), [
     'Received', 'Diagnosing', 'Waiting for Parts', 'Repairing', 'Quality Testing', 'Ready to Collect', 'Completed',
