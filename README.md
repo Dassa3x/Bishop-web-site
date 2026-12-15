@@ -35,9 +35,9 @@ Static hosting alone can serve the frontend asset files. The service tracker, st
 
 `npm test` exercises the API, staff authorization, public and private payloads, workflow edits and restart persistence. `npm run build` type-checks and bundles the site.
 
-## PC Games catalog
+## Games in the Store catalog
 
-The Store page has a dedicated PC GAMES section after the existing accessories catalog. Game records share the SQLite catalog database and authenticated image-upload pipeline, using catalog kind `game`. Manage games from Admin → Games; only published entries appear publicly. Set the game name, description, size, optional LKR price (blank displays “Contact for Price”), cover art, minimum/recommended PC requirements, and installation-service details. No games are preloaded; only legitimate owner-managed listings should be added.
+Games are ordinary products in the existing catalog, with `category: Games`, the existing card layout, WhatsApp actions, and the existing Admin → Store product form. No separate game section, page, banner, card style or subcategory is used. Seed the 20 initial entries using `npm run catalog:games`. The SKU/name-based import is idempotent, backs up an existing SQLite database first, preserves existing product records, and migrates any earlier `kind: game` records into standard products. Cover-source references are listed in `scripts/fixtures/game-cover-attributions.csv`. Seed records remain unpublished until the owner verifies legitimate licensed availability, image reuse rights, and exact-edition PC requirements; then edit details/availability and publish from the standard product editor. All prices are blank/contact-for-price and all availability starts at zero to avoid implying stock.
 
 ## Catalog package import and review
 

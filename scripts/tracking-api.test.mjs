@@ -251,22 +251,47 @@ test('demonstration data is explicitly identified and staff login requires confi
   }
 })
 
-test('games are privately manageable and only published game fields reach the Store', async () => {
-  const app = await start({ BISHOP_DB_PATH: ':memory:', ADMIN_INITIAL_PASSWORD: password })
+test('games seed as idempotent unpublished standard products without overwriting catalog data', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'bishop-game-seed-'))
+  const database = join(directory, 'catalog.sqlite')
+  const db = new DatabaseSync(database)
+  db.exec('CREATE TABLE catalog (kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (kind,id))')
+  db.prepare('INSERT INTO catalog VALUES (?,?,?)').run('product', 'owner-game', JSON.stringify({ id: 'owner-game', sku: 'GAME-GTA-V', name: 'Owner reviewed GTA', published: true, stock: 8, priceLKR: 999 }))
+  db.close()
+  const runSeed = () => spawnSync(process.execPath, ['scripts/import-games.mjs'], { cwd: process.cwd(), env: { ...process.env, BISHOP_DB_PATH: database }, encoding: 'utf8' })
   try {
-    assert.equal((await app.request('/admin/games')).status, 401)
-    const login = await app.request('/session', 'POST', { username: 'bishop', password })
-    const cookie = login.headers.get('set-cookie').split(';')[0]
-    const game = { id: 'game-test', name: 'Legitimate Test Game', description: 'A test description', size: '42 GB', priceLKR: null, image_url: null, imageAlt: '', minimumRequirements: '8 GB RAM', recommendedRequirements: '16 GB RAM', installationInfo: 'Ask about installation support.', published: false }
-    assert.equal((await app.request('/admin/games/' + game.id, 'PUT', game, cookie)).status, 200)
-    assert.equal((await app.request('/site')).data.games.length, 0)
-    const published = await app.request('/admin/games/' + game.id, 'PUT', { ...game, published: true, internalNotes: 'private' }, cookie)
-    assert.equal(published.status, 200)
-    const visible = (await app.request('/site')).data.games[0]
-    assert.equal(visible.name, game.name)
-    assert.equal(visible.priceLKR, null)
-    assert(!Object.hasOwn(visible, 'internalNotes'))
-    assert.equal((await app.request('/admin/games/' + game.id, 'DELETE', undefined, cookie)).status, 200)
-    assert.equal((await app.request('/site')).data.games.length, 0)
-  } finally { await app.close() }
+    const first = runSeed()
+    assert.equal(first.status, 0, first.stderr)
+    let inspect = new DatabaseSync(database)
+    let rows = inspect.prepare("SELECT id,payload FROM catalog WHERE kind='product'").all()
+    assert.equal(rows.length, 20)
+    const owner = JSON.parse(rows.find(row => row.id === 'owner-game').payload)
+    assert.equal(owner.name, 'Owner reviewed GTA')
+    assert.equal(owner.priceLKR, 999)
+    const seeded = rows.filter(row => row.id !== 'owner-game').map(row => JSON.parse(row.payload))
+    assert.equal(seeded.length, 19)
+    assert(seeded.every(item => item.category === 'Games' && item.priceLKR === null && item.priceStatus === 'on_request' && item.stock === 0 && !item.published))
+    assert(seeded.every(item => item.image_url && item.detail.toLowerCase().includes('requirements')))
+    inspect.close()
+    const second = runSeed()
+    assert.equal(second.status, 0, second.stderr)
+    inspect = new DatabaseSync(database)
+    assert.equal(inspect.prepare("SELECT count(*) AS n FROM catalog WHERE kind='product'").get().n, 20)
+    inspect.close()
+    const app = await start({ BISHOP_DB_PATH: database, ADMIN_INITIAL_PASSWORD: password })
+    try {
+      const login = await app.request('/session', 'POST', { username: 'bishop', password })
+      const cookie = login.headers.get('set-cookie').split(';')[0]
+      const productRows = await app.request('/admin/products', 'GET', undefined, cookie)
+      const game = productRows.data.find(item => item.sku === 'GAME-GTA-IV')
+      assert.equal(game.category, 'Games')
+      assert.equal(game.published, false)
+      assert.equal((await app.request('/admin/games', 'GET', undefined, cookie)).status, 404)
+      const published = await app.request('/admin/products/' + game.id, 'PUT', { ...game, published: true }, cookie)
+      assert.equal(published.status, 200)
+      const site = (await app.request('/site')).data
+      assert(site.products.some(item => item.sku === game.sku && item.category === 'Games'))
+      assert(!Object.hasOwn(site, 'games'))
+    } finally { await app.close() }
+  } finally { await rm(directory, { recursive: true, force: true }) }
 })
