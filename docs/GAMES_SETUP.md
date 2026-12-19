@@ -43,5 +43,5 @@ The curated 95 WebP images live under `public/games/<slug>/`; the machine-readab
 
 - Seed fixture: 19 records, all unpublished; 10 COD / 8 NFS / 1 Far Cry 6.
 - Prices: 15 classic at Rs.100; 4 modern at Rs.250.
-- Curated local imagery: 19 covers + 76 screenshots = 95 WebP assets. These local assets are not automatically rights-cleared.
+- Curated local imagery: 19 covers + 57 screenshots + 19 cover thumbnails = 95 WebP assets. The uploader sends the 19 covers and 57 screenshots (76 objects); local assets are not automatically rights-cleared.
 - Production row, upload, and rights-verification counts must be read from the target Supabase project using `supabase/check-games.sql`; they cannot be inferred from local files.
