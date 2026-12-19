@@ -20,6 +20,8 @@ type Route =
   | { name: 'home' }
   | { name: 'track'; ref?: string }
   | { name: 'store' }
+  | { name: 'games' }
+  | { name: 'game-detail'; slug: string }
   | { name: 'repair' }
   | { name: 'software'; hash?: string }
   | { name: 'contact' }
@@ -37,6 +39,8 @@ const parsePath = (rawPath: string): Route => {
   if (clean === '/') return { name: 'home' }
   if (clean === '/track') return { name: 'track', ref }
   if (clean === '/store') return { name: 'store' }
+  if (clean === '/store/games') return { name: 'games' }
+  if (clean.startsWith('/store/games/')) return { name: 'game-detail', slug: decodeURIComponent(clean.slice('/store/games/'.length)) }
   if (clean === '/repair') return { name: 'repair' }
   if (clean === '/software') return { name: 'software', hash }
   if (clean === '/contact') return { name: 'contact' }
@@ -51,6 +55,8 @@ export const routeToPath = (route: Route) => {
     case 'home': return '/'
     case 'track': return '/track'
     case 'store': return '/store'
+    case 'games': return '/store/games'
+    case 'game-detail': return `/store/games/${encodeURIComponent(route.slug)}`
     case 'repair': return '/repair'
     case 'software': return route.hash ? `/software#${route.hash}` : '/software'
     case 'contact': return '/contact'

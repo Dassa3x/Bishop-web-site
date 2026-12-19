@@ -9,6 +9,7 @@ import { supabaseConfigured } from './lib/supabase'
 
 const TrackPage = lazy(() => import('./pages/track'))
 const StorePage = lazy(() => import('./pages/store'))
+const GamesPage = lazy(() => import('./pages/games').then(module => ({ default: module.GamesPage })))
 const RepairPage = lazy(() => import('./pages/repair'))
 const SoftwarePage = lazy(() => import('./pages/software'))
 const ContactPage = lazy(() => import('./pages/contact'))
@@ -94,6 +95,8 @@ function Router() {
       home: 'Bishop Technologies · PC Repairs, Hardware & Custom Software',
       track: 'Live Service Tracker · Bishop Technologies',
       store: 'Hardware store · Bishop Technologies',
+      games: 'PC Games · Bishop Technologies Store',
+      'game-detail': 'PC Game details · Bishop Technologies Store',
       repair: 'PC & laptop repair · Bishop Technologies',
       software: 'Software & web studio · Bishop Technologies',
       contact: 'Contact · Bishop Technologies',
@@ -114,6 +117,10 @@ function Router() {
         return <TrackPage initialRef={route.ref} />
       case 'store':
         return <StorePage />
+      case 'games':
+        return <GamesPage />
+      case 'game-detail':
+        return <GamesPage slug={route.slug} />
       case 'repair':
         return <RepairPage />
       case 'software':
