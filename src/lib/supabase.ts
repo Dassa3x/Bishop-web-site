@@ -18,6 +18,12 @@ export type CatalogGame = {
   license_note: string
   cover_url: string | null
   screenshot_urls?: string[]
+  series?: string | null
+  categories?: string[]
+  price_tier?: 'classic' | 'modern' | 'custom' | null
+  is_featured?: boolean
+  created_at?: string
+  updated_at?: string
 }
 
 type PublicProduct = {
