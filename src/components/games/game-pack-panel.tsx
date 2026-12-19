@@ -3,6 +3,7 @@ import { Backpack, Minus, Trash2, Wallet, X } from 'lucide-react'
 import { useGamePack } from '../../lib/game-pack'
 import { buildGamePackMessage, moneyLkr, waGameLink } from '../../lib/game-logic'
 import { gamePriceLabel } from '../../lib/game-catalog'
+import { useApp } from '../../lib/store'
 
 /**
  * Floating Game Pack control: selection count, running total, verified-storage
@@ -11,6 +12,8 @@ import { gamePriceLabel } from '../../lib/game-catalog'
  */
 export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
   const { totals, games, clear, remove, budget, setBudget, slugs } = useGamePack()
+  const { lang } = useApp()
+  const L = (en: string, si: string) => lang === 'si' ? si : en
   const [open, setOpen] = useState(false)
   const [budgetDraft, setBudgetDraft] = useState(budget ? String(budget) : '')
 
@@ -29,9 +32,9 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
   const remaining = budget != null ? Math.max(0, budget - totals.totalPrice) : null
   const storageLine = useMemo(() => {
     if (totals.count === 0) return null
-    if (totals.unknownStorage === 0) return `Known storage requirement: ${totals.knownStorageGb} GB`
-    if (totals.knownStorageGb === 0) return `Storage not verified for all ${totals.unknownStorage} selected game(s)`
-    return `Known storage: ${totals.knownStorageGb} GB · ${totals.unknownStorage} game(s) not verified yet`
+    if (totals.unknownStorage === 0) return L(`Known storage requirement: ${totals.knownStorageGb} GB`, `තහවුරු කළ ගබඩා අවශ්‍යතාව: ${totals.knownStorageGb} GB`)
+    if (totals.knownStorageGb === 0) return L(`Storage not verified for all ${totals.unknownStorage} selected game(s)`, `තෝරාගත් ක්‍රීඩා ${totals.unknownStorage} සඳහා ගබඩා ඉඩ තහවුරු කර නැත`)
+    return L(`Known storage: ${totals.knownStorageGb} GB · ${totals.unknownStorage} game(s) not verified yet`, `තහවුරු කළ ගබඩාව: ${totals.knownStorageGb} GB · ක්‍රීඩා ${totals.unknownStorage} තවම තහවුරු කර නැත`)
   }, [totals])
 
   return (
@@ -44,7 +47,7 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
           aria-haspopup="dialog"
         >
           <Backpack size={16} />
-          Game Pack · {totals.count} · {moneyLkr(totals.totalPrice)}
+          {L('Game Pack', 'ක්‍රීඩා පැකේජය')} · {totals.count} · {moneyLkr(totals.totalPrice)}
         </button>
       )}
 
@@ -53,10 +56,10 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
           <div className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-line px-5 py-4">
               <div>
-                <p className="eyebrow">Your selection</p>
-                <h2 id="game-pack-title" className="mt-1 text-xl font-black">Build My Game Pack</h2>
+                <p className="eyebrow">{L('Your selection', 'ඔබේ තේරීම')}</p>
+                <h2 id="game-pack-title" className="mt-1 text-xl font-black">{L('Build My Game Pack', 'මගේ ක්‍රීඩා පැකේජය සකසන්න')}</h2>
               </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close game pack" className="grid h-9 w-9 place-items-center rounded-full bg-mist">
+              <button type="button" onClick={() => setOpen(false)} aria-label={L('Close game pack', 'ක්‍රීඩා පැකේජය වසන්න')} className="grid h-9 w-9 place-items-center rounded-full bg-mist">
                 <X size={16} />
               </button>
             </div>
@@ -64,7 +67,7 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
             <div className="flex-1 overflow-y-auto px-5 py-4">
               {games.length === 0 ? (
                 <p className="py-8 text-center text-sm text-slate-body">
-                  Your pack is empty. Add games from the catalog to build an installation package.
+                  {L('Your pack is empty. Add games from the catalog to build an installation package.', 'ඔබේ පැකේජය හිස්ය. ස්ථාපන පැකේජයක් සෑදීමට නාමාවලියෙන් ක්‍රීඩා එක් කරන්න.')}
                 </p>
               ) : (
                 <ol className="space-y-2">
@@ -76,7 +79,7 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
                         : <span className="grid h-11 w-9 place-items-center rounded bg-white text-[10px] text-muted">n/a</span>}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{game.title}</span>
-                        <span className="block text-[11px] text-muted">{game.release_year || 'PC'} · {game.price_tier === 'modern' ? 'Modern' : 'Classic'}</span>
+                        <span className="block text-[11px] text-muted">{game.release_year || 'PC'} · {game.price_tier === 'modern' ? L('Modern', 'නවීන') : L('Classic', 'පැරණි')}</span>
                       </span>
                       <span className="font-tabular font-bold">{gamePriceLabel(game.selling_price_lkr)}</span>
                       <button type="button" onClick={() => remove(game.slug)} aria-label={`Remove ${game.title}`} className="grid h-8 w-8 place-items-center rounded-full bg-white text-muted hover:text-red-600">
@@ -89,12 +92,12 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
 
               {games.length > 0 && (
                 <div className="mt-4 space-y-2 rounded-2xl border border-line p-4 text-sm">
-                  <div className="flex justify-between"><span className="text-slate-body">Total games</span><b className="font-tabular">{totals.count}</b></div>
-                  <div className="flex justify-between"><span className="text-slate-body">Total installation</span><b className="font-tabular text-emerald-deep">{moneyLkr(totals.totalPrice)}</b></div>
+                  <div className="flex justify-between"><span className="text-slate-body">{L('Total games', 'මුළු ක්‍රීඩා ගණන')}</span><b className="font-tabular">{totals.count}</b></div>
+                  <div className="flex justify-between"><span className="text-slate-body">{L('Total installation', 'මුළු ස්ථාපන ගාස්තුව')}</span><b className="font-tabular text-emerald-deep">{moneyLkr(totals.totalPrice)}</b></div>
                   {storageLine && <p className="rounded-lg bg-mist px-3 py-2 text-[12px] text-slate-body">{storageLine}</p>}
 
                   <div className="border-t border-line pt-3">
-                    <label className="label" htmlFor="pack-budget">Your budget (optional)</label>
+                    <label className="label" htmlFor="pack-budget">{L('Your budget (optional)', 'ඔබේ අයවැය (විකල්පයි)')}</label>
                     <div className="flex gap-2">
                       <input
                         id="pack-budget"
@@ -110,16 +113,16 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
                         const value = budgetDraft.trim() ? Number(budgetDraft) : null
                         setBudget(value && Number.isFinite(value) && value > 0 ? value : null)
                       }}>
-                        <Wallet size={14} /> Set
+                        <Wallet size={14} /> {L('Set', 'සකසන්න')}
                       </button>
                     </div>
                     {budget != null && (
                       <p className="mt-2 text-[12px]">
                         Budget {moneyLkr(budget)} ·{' '}
                         <b className={remaining === 0 ? 'text-emerald-deep' : 'text-ink'}>
-                          {remaining === 0 ? 'fully used' : `${moneyLkr(remaining ?? 0)} remaining`}
+                          {remaining === 0 ? L('fully used', 'සම්පූර්ණයෙන් භාවිතයි') : `${moneyLkr(remaining ?? 0)} ${L('remaining', 'ඉතිරි')}`}
                         </b>
-                        {totals.totalPrice > budget && <span className="ml-1 font-semibold text-rose-600">· over budget by {moneyLkr(totals.totalPrice - budget)}</span>}
+                        {totals.totalPrice > budget && <span className="ml-1 font-semibold text-rose-600">· {L('over budget by', 'අයවැය ඉක්මවා')} {moneyLkr(totals.totalPrice - budget)}</span>}
                       </p>
                     )}
                   </div>
@@ -136,14 +139,14 @@ export function GamePackDock({ onBrowse }: { onBrowse?: () => void }) {
                 aria-disabled={games.length === 0}
                 onClick={(event) => { if (!games.length) event.preventDefault() }}
               >
-                Send My Game Pack via WhatsApp
+                {L('Send My Game Pack via WhatsApp', 'මගේ ක්‍රීඩා පැකේජය WhatsApp වෙත යවන්න')}
               </a>
               <button type="button" className="btn btn-ghost" onClick={() => { clear(); setOpen(false) }} disabled={!games.length}>
-                <Trash2 size={15} /> Clear
+                <Trash2 size={15} /> {L('Clear', 'හිස් කරන්න')}
               </button>
             </div>
             <p className="px-5 pb-4 text-[11px] text-muted">
-              WhatsApp opens with a prepared draft — please review it and press Send. Availability is confirmed by our team.
+              {L('WhatsApp opens with a prepared draft — please review it and press Send. Availability is confirmed by our team.', 'WhatsApp හි සකස් කළ කෙටුම්පතක් විවෘත වේ — එය පරීක්ෂා කර ඔබම යවන්න. ලබාගත හැකි බව අපේ කණ්ඩායම තහවුරු කරයි.')}
             </p>
           </div>
         </div>

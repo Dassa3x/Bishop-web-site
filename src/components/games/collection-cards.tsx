@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import type { CatalogGame } from '../../lib/supabase'
 import { moneyLkr } from '../../lib/game-logic'
+import { useApp } from '../../lib/store'
 
 const ARTWORK: Record<string, string> = {
   'Call of Duty': '/collections/call-of-duty.jpg',
@@ -35,6 +36,8 @@ type Props = {
  * as soon as a listing carries them.
  */
 export function CollectionCards({ games, active, onExplore }: Props) {
+  const { lang } = useApp()
+  const L = (en: string, si: string) => lang === 'si' ? si : en
   const bySeries = new Map<string, CatalogGame[]>()
   for (const game of games) {
     const key = game.series?.trim()
@@ -60,10 +63,10 @@ export function CollectionCards({ games, active, onExplore }: Props) {
     <section aria-labelledby="collections-heading" className="scroll-mt-24">
       <div className="mb-3.5 flex items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Browse by collection</p>
-          <h2 id="collections-heading" className="mt-1 text-xl font-bold sm:text-2xl">Game series</h2>
+          <p className="eyebrow">{L('Browse by collection', 'එකතුව අනුව බලන්න')}</p>
+          <h2 id="collections-heading" className="mt-1 text-xl font-bold sm:text-2xl">{L('Game series', 'ක්‍රීඩා මාලා')}</h2>
         </div>
-        <span className="text-xs text-muted">Published titles only</span>
+        <span className="text-xs text-muted">{L('Published titles only', 'ප්‍රකාශිත ක්‍රීඩා පමණි')}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {collections.map((collection) => {
@@ -92,18 +95,18 @@ export function CollectionCards({ games, active, onExplore }: Props) {
                   <span className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(8,14,20,0.15)_0%,rgba(8,14,20,0.55)_52%,rgba(8,14,20,0.9)_100%)]" />
                 </>
               )}
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">Collection</span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">{L('Collection', 'එකතුව')}</span>
               <span className="mt-1 text-lg font-black tracking-tight sm:text-xl">{collection.name}</span>
-              <span className="mt-1 line-clamp-2 text-[12px] leading-5 text-white/70">{collection.blurb}</span>
+              <span className="mt-1 line-clamp-2 text-[12px] leading-5 text-white/70">{L(collection.blurb, collection.name === 'Call of Duty' ? 'ප්‍රසිද්ධ හමුදා වෙඩි තැබීමේ ක්‍රීඩා, කතාමාලා සහ බහු ක්‍රීඩක ක්‍රියාදාම.' : collection.name === 'Need for Speed' ? 'වීදි රේසිං, වාහන අභිරුචිකරණය සහ හඹා යාමේ ක්‍රියාදාම.' : collection.name === 'Far Cry' ? 'විවෘත ලෝක පළමු-පුද්ගල වික්‍රමාන්විත.' : 'මෙම මාලාවේ ප්‍රකාශිත ක්‍රීඩා බලන්න.')}</span>
               <span className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold">
-                <span>{collection.count} {collection.count === 1 ? 'game' : 'games'}</span>
+                <span>{collection.count} {L(collection.count === 1 ? 'game' : 'games', 'ක්‍රීඩා')}</span>
                 {collection.from != null && (
                   <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] backdrop-blur-sm">
-                    From {moneyLkr(collection.from)}
+                    {L('From', 'සිට')} {moneyLkr(collection.from)}
                   </span>
                 )}
                 <span className="ml-auto inline-flex items-center gap-1 text-emerald-300 transition group-hover:gap-1.5">
-                  Explore <ArrowRight size={13} />
+                  {L('Explore', 'ගවේෂණය')} <ArrowRight size={13} />
                 </span>
               </span>
             </button>
